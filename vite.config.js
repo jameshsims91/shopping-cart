@@ -22,11 +22,16 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost:3000/shopping-cart/',
+      }
+    },
     include: ['tests/**/*.test.jsx', 'tests/**/*.test.js'],
     clearMocks: true,
     setupFiles: './tests/setup.js',
   },
   build: {
     cssMinify: 'lightningcss'
-  }
+  },
 })
