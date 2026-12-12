@@ -18,7 +18,7 @@ const routes = createBrowserRouter([
    },
  ],
  {
-   basename: '/shopping-cart',
+   basename: import.meta.env.BASE_URL,
  }
 )
 

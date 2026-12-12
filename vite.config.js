@@ -24,7 +24,7 @@ export default defineConfig({
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {
-        url: 'http://localhost:3000/shopping-cart/',
+        url: 'http://localhost:3000/',
       }
     },
     include: ['tests/**/*.test.jsx', 'tests/**/*.test.js'],
