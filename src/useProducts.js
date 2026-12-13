@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getProducts } from './api/productService'
+import {
+  getProducts,
+  getFeaturedProducts,
+} from './api/productService'
 
-export function useProducts() {
+export function useProducts({ featured = false } = {}) {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -14,7 +17,9 @@ export function useProducts() {
         setLoading(true)
         setError(null)
 
-        const data = await getProducts()
+        const data = featured
+          ? await getFeaturedProducts()
+          : await getProducts()
 
         if (!cancelled) {
           setProducts(data)
@@ -35,7 +40,7 @@ export function useProducts() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [featured])
 
   return { products, loading, error }
 }

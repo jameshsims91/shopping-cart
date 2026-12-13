@@ -44,13 +44,16 @@ class Api::ProductsControllerTest < ActionDispatch::IntegrationTest
     assert_equal expected_fields.sort, product.keys.sort
   end
 
-  test "returns prices as integer cents" do
+  test "returns prices as integer center" do
     get api_products_url
 
+    assert_response :success
+
     product = response.parsed_body.find do |record|
-      record["id"] = products(:keyboard).id
+      record["id"] == products(:keyboard).id
     end
 
+    assert_not_nil product
     assert_kind_of Integer, product["price_cents"]
     assert_equal 12999, product["price_cents"]
   end
@@ -129,6 +132,45 @@ class Api::ProductsControllerTest < ActionDispatch::IntegrationTest
 
   test "does not permit an unapproved frontend origin" do
     get api_products_url, headers: {
+      "Origin" => "https://example.com"
+    }
+
+    assert_nil response.headers["Access-Control-Allow-Origin"]
+  end
+
+  test "allows product requests from the loopback frontend origin" do
+    get api_products_url, headers: {
+      "Origin" => "http://127.0.0.1:5173"
+    }
+
+    assert_response :success
+    assert_equal "http://127.0.0.1:5173", response.headers["Access-Control-Allow-Origin"]
+  end
+
+  test "allows featured product requests from localhost" do
+    get api_products_featured_url, headers: {
+      "Origin" => "http://localhost:5173"
+    }
+
+    assert_response :success
+
+    assert_equal "http://localhost:5173",
+                 response.headers["Access-Control-Allow-Origin"]
+  end
+
+  test "allows featured product requests from loopback" do
+    get api_products_featured_url, headers: {
+      "Origin" => "http://127.0.0.1:5173"
+    }
+
+    assert_response :success
+
+    assert_equal "http://127.0.0.1:5173",
+                 response.headers["Access-Control-Allow-Origin"]
+  end
+
+  test "does not permit featured product requests from an unapproved origin" do
+    get api_products_featured_url, headers: {
       "Origin" => "https://example.com"
     }
 

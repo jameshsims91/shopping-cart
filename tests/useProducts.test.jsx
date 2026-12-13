@@ -1,32 +1,44 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { getProducts } from '../src/api/productService'
+import {
+  getProducts,
+  getFeaturedProducts,
+} from '../src/api/productService'
 import { useProducts } from '../src/useProducts'
 
 vi.mock('../src/api/productService', () => ({
   getProducts: vi.fn(),
+  getFeaturedProducts: vi.fn(),
 }))
 
 afterEach(() => {
   vi.resetAllMocks()
 })
 
-const fakeProducts = [
+const mockProducts = [
   {
     id: 1,
-    name: 'Test Shirt',
-    price: 19.99,
-    image: 'https://example.com/shirt.jpg',
-    featured: false,
+    name: 'Type 75 Mechanical Keyboard',
+    slug: 'type-75-mechanical-keyboard',
+    price: 129.99,
+    priceCents: 12999,
+    image: '/images/products/type-75-keyboard.webp',
+    featured: true,
   },
   {
     id: 2,
-    name: 'Test Hoodie',
-    price: 39.99,
-    image: 'https://example.com/hoodie.jpg',
-    featured: true,
+    name: 'Precision Wireless Mouse',
+    slug: 'precision-wireless-mouse',
+    price: 69.99,
+    priceCents: 6999,
+    image: '/images/products/precision-wireless-mouse.webp',
+    featured: false,
   },
 ]
+
+const mockFeaturedProducts = mockProducts.filter(
+  (product) => product.featured,
+)
 
 describe('useProducts', () => {
   test('starts in the loading state', () => {
@@ -40,7 +52,7 @@ describe('useProducts', () => {
   })
 
   test('loads and returns products successfully', async () => {
-    getProducts.mockResolvedValue(fakeProducts)
+    getProducts.mockResolvedValue(mockProducts)
 
     const { result } = renderHook(() => useProducts())
 
@@ -48,7 +60,7 @@ describe('useProducts', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    expect(result.current.products).toEqual(fakeProducts)
+    expect(result.current.products).toEqual(mockProducts)
     expect(result.current.error).toBeNull()
   })
 
@@ -80,12 +92,94 @@ describe('useProducts', () => {
   })
 
   test('calls getProducts when the hook mounts', async () => {
-    getProducts.mockResolvedValue(fakeProducts)
+    getProducts.mockResolvedValue(mockProducts)
 
-    renderHook(() => useProducts())
+    const { result } = renderHook(() => useProducts())
 
     await waitFor(() => {
-      expect(getProducts).toHaveBeenCalledTimes(1)
+      expect(result.current.loading).toBe(false)
     })
+
+    expect(getProducts).toHaveBeenCalledTimes(1)
+    expect(getFeaturedProducts).not.toHaveBeenCalled()
+  })
+
+  test('loads featured products when requested', async () => {
+    getFeaturedProducts.mockResolvedValue(mockFeaturedProducts)
+
+    const { result } = renderHook(() =>
+      useProducts({ featured: true }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.products).toEqual(mockFeaturedProducts)
+    expect(result.current.error).toBeNull()
+    expect(getFeaturedProducts).toHaveBeenCalledTimes(1)
+    expect(getProducts).not.toHaveBeenCalled()
+  })
+
+  test('handles an empty featured product list', async () => {
+    getFeaturedProducts.mockResolvedValue([])
+
+    const { result } = renderHook(() =>
+      useProducts({ featured: true }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.products).toEqual([])
+    expect(result.current.error).toBeNull()
+  })
+
+  test('handles a failed featured product request', async () => {
+    getFeaturedProducts.mockRejectedValue(
+      new Error('Featured products unavailable'),
+    )
+
+    const { result } = renderHook(() =>
+      useProducts({ featured: true }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.products).toEqual([])
+    expect(result.current.error).toBeInstanceOf(Error)
+    expect(result.current.error.message).toBe(
+      'Featured products unavailable',
+    )
+  })
+
+  test('reloads products when the featured option changes', async () => {
+    getProducts.mockResolvedValue(mockProducts)
+    getFeaturedProducts.mockResolvedValue(mockFeaturedProducts)
+
+    const { result, rerender } = renderHook(
+      ({ featured }) => useProducts({ featured }),
+      {
+        initialProps: { featured: false },
+      },
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.products).toEqual(mockProducts)
+    })
+
+    rerender({ featured: true })
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.products).toEqual(mockFeaturedProducts)
+    })
+
+    expect(getProducts).toHaveBeenCalledTimes(1)
+    expect(getFeaturedProducts).toHaveBeenCalledTimes(1)
   })
 })

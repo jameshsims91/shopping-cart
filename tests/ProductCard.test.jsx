@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   beforeEach,
@@ -19,12 +19,14 @@ const mockAddToCart = vi.fn()
 
 const mockProduct = {
   id: 1,
-  name: 'Classic Backpack',
-  price: 29.99,
-  image: 'https://example.com/backpack.jpg',
-  description: 'An everyday backpack',
-  category: 'accessories',
-  featured: false,
+  name: 'Type 75 Mechanical Keyboard',
+  slug: 'type-75-mechanical-keyboard',
+  price: 129.99,
+  priceCents: 12999,
+  image: '/images/products/type-75-keyboard.webp',
+  description: 'A compact mechanical keyboard',
+  category: 'Peripherals',
+  featured: true,
 }
 
 describe('ProductCard', () => {
@@ -41,34 +43,32 @@ describe('ProductCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Classic Backpack',
+        name: mockProduct.name,
       }),
     ).toBeInTheDocument()
 
-    expect(screen.getByText('$29.99')).toBeInTheDocument()
+    expect(screen.getByText('$129.99')).toBeInTheDocument()
 
     expect(
       screen.getByRole('img', {
-        name: 'Classic Backpack',
+        name: mockProduct.name,
       }),
-    ).toHaveAttribute(
-      'src',
-      'https://example.com/backpack.jpg',
-    )
+    ).toHaveAttribute('src', mockProduct.image)
   })
 
-  test('starts at quantity zero with buttons disabled', () => {
+  test('starts at quantity one with decrement disabled and add enabled', () => {
     render(<ProductCard product={mockProduct} />)
 
-    expect(
-      screen.getByRole('spinbutton', {
-        name: 'Classic Backpack quantity',
-      }),
-    ).toHaveValue(0)
+    const quantity = screen.getByRole('spinbutton', {
+      name: `${mockProduct.name} quantity`,
+    })
+
+    expect(quantity).toHaveValue(1)
+    expect(quantity).toHaveAttribute('min', '1')
 
     expect(
       screen.getByRole('button', {
-        name: 'Decrease Classic Backpack quantity',
+        name: `Decrease ${mockProduct.name} quantity`,
       }),
     ).toBeDisabled()
 
@@ -76,7 +76,7 @@ describe('ProductCard', () => {
       screen.getByRole('button', {
         name: 'Add to Cart',
       }),
-    ).toBeDisabled()
+    ).toBeEnabled()
   })
 
   test('increases and decreases quantity', async () => {
@@ -87,35 +87,36 @@ describe('ProductCard', () => {
     const quantity = screen.getByRole('spinbutton')
 
     const increase = screen.getByRole('button', {
-      name: 'Increase Classic Backpack quantity',
+      name: `Increase ${mockProduct.name} quantity`,
     })
 
     const decrease = screen.getByRole('button', {
-      name: 'Decrease Classic Backpack quantity',
+      name: `Decrease ${mockProduct.name} quantity`,
     })
 
     await user.click(increase)
     await user.click(increase)
+
+    expect(quantity).toHaveValue(3)
+    expect(decrease).toBeEnabled()
+
+    await user.click(decrease)
 
     expect(quantity).toHaveValue(2)
 
     await user.click(decrease)
 
     expect(quantity).toHaveValue(1)
-
-    await user.click(decrease)
-
-    expect(quantity).toHaveValue(0)
     expect(decrease).toBeDisabled()
   })
 
-  test('adds selected quantity to cart and resets to zero', async () => {
+  test('adds selected quantity to cart and resets to one', async () => {
     const user = userEvent.setup()
 
     render(<ProductCard product={mockProduct} />)
 
     const increase = screen.getByRole('button', {
-      name: 'Increase Classic Backpack quantity',
+      name: `Increase ${mockProduct.name} quantity`,
     })
 
     const addButton = screen.getByRole('button', {
@@ -125,17 +126,111 @@ describe('ProductCard', () => {
     await user.click(increase)
     await user.click(increase)
 
+    expect(screen.getByRole('spinbutton')).toHaveValue(3)
+
     await user.click(addButton)
 
-    expect(mockAddToCart).toHaveBeenCalledWith(
+    expect(mockAddToCart).toHaveBeenCalledExactlyOnceWith(
       mockProduct,
-      2,
+      3,
     )
 
-    expect(
-      screen.getByRole('spinbutton'),
-    ).toHaveValue(0)
+    expect(screen.getByRole('spinbutton')).toHaveValue(1)
+    expect(addButton).toBeEnabled()
+  })
 
-    expect(addButton).toBeDisabled()
+  test('does not automatically add products when rendered', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    expect(screen.getByRole('spinbutton')).toHaveValue(1)
+    expect(mockAddToCart).not.toHaveBeenCalled()
+  })
+
+  test('does not add products when changing quantity', async () => {
+    const user = userEvent.setup()
+
+    render(<ProductCard product={mockProduct} />)
+
+    const increase = screen.getByRole('button', {
+      name: `Increase ${mockProduct.name} quantity`,
+    })
+
+    const decrease = screen.getByRole('button', {
+      name: `Decrease ${mockProduct.name} quantity`,
+    })
+
+    await user.click(increase)
+    await user.click(increase)
+    await user.click(decrease)
+
+    expect(screen.getByRole('spinbutton')).toHaveValue(2)
+    expect(mockAddToCart).not.toHaveBeenCalled()
+  })
+
+  test('allows customers to add exactly one product', async () => {
+    const user = userEvent.setup()
+
+    render(<ProductCard product={mockProduct} />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    expect(mockAddToCart).toHaveBeenCalledExactlyOnceWith(
+      mockProduct,
+      1,
+    )
+
+    expect(screen.getByRole('spinbutton')).toHaveValue(1)
+  })
+
+  test('prevents quantities below one', async () => {
+    const user = userEvent.setup()
+
+    render(<ProductCard product={mockProduct} />)
+
+    const quantity = screen.getByRole('spinbutton')
+
+    const decrease = screen.getByRole('button', {
+      name: `Decrease ${mockProduct.name} quantity`,
+    })
+
+    await user.click(decrease)
+
+    expect(quantity).toHaveValue(1)
+
+    fireEvent.change(quantity, {
+      target: { value: '-5' },
+    })
+
+    expect(quantity).toHaveValue(1)
+
+    fireEvent.change(quantity, {
+      target: { value: '0' },
+    })
+
+    expect(quantity).toHaveValue(1)
+
+    fireEvent.change(quantity, {
+      target: { value: '' },
+    })
+
+    expect(quantity).toHaveValue(1)
+    expect(mockAddToCart).not.toHaveBeenCalled()
+  })
+
+  test('normalizes decimal quantities to whole numbers', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    const quantity = screen.getByRole('spinbutton')
+
+    fireEvent.change(quantity, {
+      target: { value: '3.8' },
+    })
+
+    expect(quantity).toHaveValue(3)
+    expect(mockAddToCart).not.toHaveBeenCalled()
   })
 })

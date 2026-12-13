@@ -3,11 +3,11 @@ import { useCart } from '../useCart'
 import styles from './ProductCard.module.css'
 
 function ProductCard({ product }) {
-  const [quantity, setQuantity] = useState(0)
+  const [quantity, setQuantity] = useState(1)
   const { addToCart } = useCart()
 
   const changeQuantity = (value) => {
-    const amount = Math.max(0, Math.floor(Number(value) || 0))
+    const amount = Math.max(1, Math.floor(Number(value) || 1))
     setQuantity(amount)
   }
 
@@ -15,7 +15,7 @@ function ProductCard({ product }) {
     if (quantity === 0) return
 
     addToCart(product, quantity)
-    setQuantity(0)
+    setQuantity(1)
   }
 
   return (
@@ -36,7 +36,7 @@ function ProductCard({ product }) {
         <button
           type="button"
           className={styles.quantityBtn}
-          disabled={quantity === 0}
+          disabled={quantity <= 1}
           onClick={() => changeQuantity(quantity - 1)}
           aria-label={`Decrease ${product.name} quantity`}
         >
@@ -46,7 +46,7 @@ function ProductCard({ product }) {
         <input
           className={styles.quantityInput}
           type="number"
-          min="0"
+          min={1}
           step="1"
           value={quantity}
           onChange={(event) =>
@@ -68,7 +68,7 @@ function ProductCard({ product }) {
       <button
         type="button"
         className={styles.addToCartBtn}
-        disabled={quantity === 0}
+        disabled={quantity < 1}
         onClick={handleAddToCart}
       >
         Add to Cart

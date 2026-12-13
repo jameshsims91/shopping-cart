@@ -1,39 +1,48 @@
-import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import {
+  beforeEach,
+  afterEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest'
+
 import Shop from '../src/products/shop/Shop'
 import { useProducts } from '../src/useProducts'
+import { useCart } from '../src/useCart'
 
 vi.mock('../src/useProducts', () => ({
-  useProducts: vi.fn(() => ({
-    products: [],
-    loading: true,
-    error: null,
-  }))
+  useProducts: vi.fn(),
 }))
 
 vi.mock('../src/useCart', () => ({
-  useCart: () => ({
-    addToCart: vi.fn(),
-  })
+  useCart: vi.fn(),
 }))
+
+const mockAddToCart = vi.fn()
 
 const mockProducts = [
   {
     id: 1,
-    name: 'Classic Backpack',
-    price: 29.99,
-    image: 'https://example.com/backpack.jpg',
-    description: 'A durable everyday backpack',
-    category: 'accessories',
-    featured: false,
+    name: 'Type 75 Mechanical Keyboard',
+    slug: 'type-75-mechanical-keyboard',
+    price: 129.99,
+    priceCents: 12999,
+    image: '/images/products/type-75-keyboard.webp',
+    description: 'A compact mechanical keyboard',
+    category: 'Peripherals',
+    featured: true,
   },
   {
     id: 2,
-    name: 'Cotton T-Shirt',
-    price: 15.5,
-    image: 'https://example.com/tshirt.jpg',
-    description: 'A comfortable cotton t-shirt',
-    category: 'clothing',
+    name: 'Precision Wireless Mouse',
+    slug: 'precision-wireless-mouse',
+    price: 69.99,
+    priceCents: 6999,
+    image: '/images/products/precision-wireless-mouse.webp',
+    description: 'A precision wireless mouse',
+    category: 'Peripherals',
     featured: false,
   },
 ]
@@ -45,12 +54,26 @@ describe('Shop product loading UI', () => {
       loading: true,
       error: null,
     })
+
+    vi.mocked(useCart).mockReturnValue({
+      addToCart: mockAddToCart,
+    })
   })
+
+  afterEach(() => {
+    vi.resetAllMocks()
+  })
+
   test('displays a loading message while fetching products', () => {
     render(<Shop />)
 
-    expect(screen.getByText(/loading products/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/loading products/i),
+    ).toBeInTheDocument()
+
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
   })
+
   test('displays an error message when products fail to load', () => {
     vi.mocked(useProducts).mockReturnValue({
       products: [],
@@ -67,14 +90,17 @@ describe('Shop product loading UI', () => {
     expect(
       screen.queryByText(/loading products/i),
     ).not.toBeInTheDocument()
+
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
   })
+
   test('displays a message when no products are available', () => {
     vi.mocked(useProducts).mockReturnValue({
       products: [],
       loading: false,
       error: null,
     })
-    
+
     render(<Shop />)
 
     expect(
@@ -88,7 +114,10 @@ describe('Shop product loading UI', () => {
     expect(
       screen.queryByText(/unable to load products/i),
     ).not.toBeInTheDocument()
+
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
   })
+
   test('displays products when loading succeeds', () => {
     vi.mocked(useProducts).mockReturnValue({
       products: mockProducts,
@@ -98,53 +127,57 @@ describe('Shop product loading UI', () => {
 
     render(<Shop />)
 
-    // Check product names
     expect(
-      screen.getByRole('heading', { name: 'Classic Backpack' }),
-    ).toBeInTheDocument()
+      screen.getAllByRole('article'),
+    ).toHaveLength(mockProducts.length)
+
+    mockProducts.forEach((product) => {
+      const heading = screen.getByRole('heading', {
+        name: product.name,
+      })
+
+      const card = heading.closest('article')
+
+      expect(heading).toBeInTheDocument()
+
+      expect(
+        within(card).getByText(
+          `$${product.price.toFixed(2)}`,
+        ),
+      ).toBeInTheDocument()
+
+      expect(
+        within(card).getByRole('img', {
+          name: product.name,
+        }),
+      ).toHaveAttribute('src', product.image)
+
+      const quantity = within(card).getByRole('spinbutton', {
+        name: `${product.name} quantity`,
+      })
+
+      expect(quantity).toHaveValue(1)
+      expect(quantity).toHaveAttribute('min', '1')
+
+      expect(
+        within(card).getByRole('button', {
+          name: `Decrease ${product.name} quantity`,
+        }),
+      ).toBeDisabled()
+
+      expect(
+        within(card).getByRole('button', {
+          name: 'Add to Cart',
+        }),
+      ).toBeEnabled()
+    })
 
     expect(
-      screen.getByRole('heading', { name: 'Cotton T-Shirt' }),
-    ).toBeInTheDocument()
-
-    // Check formatted prices
-    expect(screen.getByText('$29.99')).toBeInTheDocument()
-    expect(screen.getByText('$15.50')).toBeInTheDocument()
-
-    // Check product images
-    expect(
-      screen.getByRole('img', { name: 'Classic Backpack' }),
-    ).toHaveAttribute(
-      'src',
-      'https://example.com/backpack.jpg',
-    )
-
-    expect(
-      screen.getByRole('img', { name: 'Cotton T-Shirt' }),
-    ).toHaveAttribute(
-      'src',
-      'https://example.com/tshirt.jpg',
-    )
-
-    // Check quantity
-    expect(
-      screen.getByRole('spinbutton', {
-        name: 'Classic Backpack quantity',
+      screen.getAllByRole('button', {
+        name: 'Add to Cart',
       }),
-    ).toHaveValue(0)
+    ).toHaveLength(mockProducts.length)
 
-    expect(
-      screen.getByRole('spinbutton', {
-        name: 'Cotton T-Shirt quantity',
-      }),
-    ).toHaveValue(0)
-
-    // Check Add to Cart buttons
-    expect(
-      screen.getAllByRole('button', { name: 'Add to Cart' }),
-    ).toHaveLength(2)
-
-    //Loading and error messages should be gone
     expect(
       screen.queryByText(/loading products/i),
     ).not.toBeInTheDocument()
@@ -152,5 +185,59 @@ describe('Shop product loading UI', () => {
     expect(
       screen.queryByText(/unable to load products/i),
     ).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByText(/no products available/i),
+    ).not.toBeInTheDocument()
+  })
+
+  test('transitions from loading to displaying products', () => {
+    const { rerender } = render(<Shop />)
+
+    expect(
+      screen.getByText(/loading products/i),
+    ).toBeInTheDocument()
+
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
+
+    vi.mocked(useProducts).mockReturnValue({
+      products: mockProducts,
+      loading: false,
+      error: null,
+    })
+
+    rerender(<Shop />)
+
+    expect(
+      screen.queryByText(/loading products/i),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(mockProducts.length)
+
+    screen.getAllByRole('spinbutton').forEach((input) => {
+      expect(input).toHaveValue(1)
+    })
+  })
+
+  test('does not automatically add products to the cart after loading', () => {
+    const { rerender } = render(<Shop />)
+
+    expect(mockAddToCart).not.toHaveBeenCalled()
+
+    vi.mocked(useProducts).mockReturnValue({
+      products: mockProducts,
+      loading: false,
+      error: null,
+    })
+
+    rerender(<Shop />)
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(mockProducts.length)
+
+    expect(mockAddToCart).not.toHaveBeenCalled()
   })
 })
