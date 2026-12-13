@@ -233,4 +233,112 @@ describe('ProductCard', () => {
     expect(quantity).toHaveValue(3)
     expect(mockAddToCart).not.toHaveBeenCalled()
   })
+
+  test('displays the product category', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    expect(
+      screen.getByText(mockProduct.category),
+    ).toBeInTheDocument()
+  })
+
+  test('renders products without a category', () => {
+    const productWithoutCategory = {
+      ...mockProduct,
+      category: undefined,
+    }
+
+    render(
+      <ProductCard product={productWithoutCategory} />,
+    )
+
+    expect(
+      screen.getByRole('heading', {
+        name: mockProduct.name,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByText(mockProduct.category),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    ).toBeEnabled()
+  })
+
+  test('uses lazy loading for product images', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    const image = screen.getByRole('img', {
+      name: mockProduct.name,
+    })
+
+    expect(image).toHaveAttribute('loading', 'lazy')
+  })
+
+  test('defines image dimensions and asynchronous decoding', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    const image = screen.getByRole('img', {
+      name: mockProduct.name,
+    })
+
+    expect(image).toHaveAttribute('width', '1200')
+    expect(image).toHaveAttribute('height', '1200')
+    expect(image).toHaveAttribute('decoding', 'async')
+  })
+
+  test('provides an accessible quantity control group', () => {
+    render(<ProductCard product={mockProduct} />)
+
+    const quantityGroup = screen.getByRole('group', {
+      name: `${mockProduct.name} quantity controls`,
+    })
+
+    expect(quantityGroup).toContainElement(
+      screen.getByRole('spinbutton', {
+        name: `${mockProduct.name} quantity`,
+      }),
+    )
+
+    expect(quantityGroup).toContainElement(
+      screen.getByRole('button', {
+        name: `Decrease ${mockProduct.name} quantity`,
+      }),
+    )
+
+    expect(quantityGroup).toContainElement(
+      screen.getByRole('button', {
+        name: `Increase ${mockProduct.name} quantity`,
+      }),
+    )
+  })
+
+  test('supports adding products using the keyboard', async () => {
+    const user = userEvent.setup()
+
+    render(<ProductCard product={mockProduct} />)
+
+    const addButton = screen.getByRole('button', {
+      name: 'Add to Cart',
+    })
+
+    addButton.focus()
+
+    expect(addButton).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+
+    expect(mockAddToCart).toHaveBeenCalledExactlyOnceWith(
+      mockProduct,
+      1,
+    )
+
+    expect(
+      screen.getByRole('spinbutton'),
+    ).toHaveValue(1)
+  })
 })

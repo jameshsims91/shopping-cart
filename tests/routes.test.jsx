@@ -18,8 +18,15 @@ describe('Application routes', () => {
     renderRoute('/')
 
     expect(
-      screen.getByRole('heading', { name: 'Checkout the Merch!' })
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Upgrade your workspace. Elevate your workflow.'
+      })
     ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('main'),
+    ).toHaveClass('main-content--full')
   })
 
   test('renders the Shop page at /shop', () => {
@@ -28,6 +35,9 @@ describe('Application routes', () => {
     expect(
       screen.getByRole('heading', { name: 'Welcome to the Shop' })
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('main'),
+    ).not.toHaveClass('main-content--full')
   })
 
   test('renders the Cart page at /cart', () => {
@@ -36,6 +46,9 @@ describe('Application routes', () => {
     expect(
       screen.getByRole('heading', { name: 'Your Cart' })
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('main'),
+    ).not.toHaveClass('main-content--full')
   })
 
   test('uses the error page for an unknown route', () => {

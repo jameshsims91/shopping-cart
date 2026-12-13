@@ -1,17 +1,27 @@
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import NavBar from './nav-bar/NavBar'
+import Footer from './footer/Footer'
 import { CartProvider } from './CartProvider'
-import './App.css';
+import './App.css'
 
-const App = () => {
+function App() {
+  const { pathname } = useLocation()
+  const isHomePage = pathname === '/'
+
   return (
     <CartProvider>
-      <div className='app-container'>
+      <div className="app-container">
         <NavBar />
 
-        <main className='main-content'>
+        <main
+          className={`main-content ${
+            isHomePage ? 'main-content--full' : ''
+          }`}
+        >
           <Outlet />
         </main>
+
+        <Footer />
       </div>
     </CartProvider>
   )

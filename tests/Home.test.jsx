@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import {
   beforeEach,
   afterEach,
@@ -72,9 +73,11 @@ function HomeTestWrapper() {
 
 function renderHome() {
   return render(
-    <CartProvider>
-      <HomeTestWrapper />
-    </CartProvider>
+    <MemoryRouter>
+      <CartProvider>
+        <HomeTestWrapper />
+      </CartProvider>
+    </MemoryRouter>
   )
 }
 
@@ -96,7 +99,8 @@ describe('Home', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Checkout the Merch!',
+        level: 1,
+        name: 'Upgrade your workspace. Elevate your workflow.',
       }),
     ).toBeInTheDocument()
   })
@@ -327,5 +331,269 @@ describe('Home', () => {
     expect(
       screen.getByTestId('cart-count').textContent,
     ).toBe('0')
+  })
+
+  test('renders the hero supporting description', () => {
+    renderHome()
+
+    expect(
+      screen.getByText(
+        'Purposefully selected workspace essentials for developers, creators and modern professionals.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  test('displays the original keyboard hero image', () => {
+    renderHome()
+
+    const hero = screen.getByRole('region', {
+      name: 'Upgrade your workspace. Elevate your workflow.',
+    })
+
+    const image = within(hero).getByRole('img', {
+      name: 'Type 75 Mechanical Keyboard',
+    })
+
+    expect(image).toHaveAttribute(
+      'src',
+      `${import.meta.env.BASE_URL}images/products/type-75-keyboard.webp`,
+    )
+
+    expect(image).toHaveAttribute('width', '1200')
+    expect(image).toHaveAttribute('height', '1200')
+  })
+
+  test('links Shop Collection to the shop page', () => {
+    renderHome()
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Shop Collection',
+      }),
+    ).toHaveAttribute('href', '/shop')
+  })
+
+  test('links Explore Featured to the featured section', () => {
+    renderHome()
+
+    const link = screen.getByRole('link', {
+      name: 'Explore Featured',
+    })
+
+    const section = screen.getByRole('region', {
+      name: 'Featured Products',
+    })
+
+    expect(link).toHaveAttribute(
+      'href',
+      '#featured-products',
+    )
+
+    expect(section).toHaveAttribute(
+      'id',
+      'featured-products',
+    )
+  })
+
+  test('renders the featured products section heading', () => {
+    renderHome()
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Featured Products',
+        level: 2,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('links View all products to the shop page', () => {
+    renderHome()
+
+    expect(
+      screen.getByRole('link', {
+        name: 'View all products',
+      }),
+    ).toHaveAttribute('href', '/shop')
+  })
+
+  test.each([
+    {
+      state: 'loading',
+      loading: true,
+      error: null,
+      message: 'Loading featured products...',
+    },
+    {
+      state: 'error',
+      loading: false,
+      error: new Error('API unavailable'),
+      message:
+        'Unable to load featured products. Please try again later.',
+    },
+    {
+      state: 'empty',
+      loading: false,
+      error: null,
+      message: 'No featured products available.',
+    },
+  ])('keeps the hero visible during the $state state', ({
+    loading,
+    error,
+    message,
+  }) => {
+    useProducts.mockReturnValue({
+      products: [],
+      loading,
+      error,
+    })
+
+    renderHome()
+
+    const hero = screen.getByRole('region', {
+      name: 'Upgrade your workspace. Elevate your workflow.',
+    })
+
+    expect(hero).toBeVisible()
+
+    expect(
+      within(hero).getByRole('img', {
+        name: 'Type 75 Mechanical Keyboard',
+      }),
+    ).toBeVisible()
+
+    expect(
+      within(hero).getByRole('link', {
+        name: 'Shop Collection',
+      }),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText(message)).toBeInTheDocument()
+
+    expect(
+      screen.queryAllByRole('article'),
+    ).toHaveLength(0)
+  })
+
+  test('prioritizes loading the hero image', () => {
+    renderHome()
+
+    const hero = screen.getByRole('region', {
+      name: 'Upgrade your workspace. Elevate your workflow.',
+    })
+
+    expect(
+      within(hero).getByRole('img', {
+        name: 'Type 75 Mechanical Keyboard',
+      }),
+    ).toHaveAttribute('fetchpriority', 'high')
+  })
+
+  test('renders the Shop by Category section', () => {
+    renderHome()
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Shop by Category',
+        level: 2,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Everything you need to build a better workspace.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  test('displays all four category cards', () => {
+    renderHome()
+
+    const section = screen.getByRole('region', {
+      name: 'Shop by Category',
+    })
+
+    expect(
+      within(section).getAllByRole('link'),
+    ).toHaveLength(4)
+
+    for (const name of [
+      'Peripherals',
+      'Workspace',
+      'Connectivity',
+      'Essentials',
+    ]) {
+      expect(
+        within(section).getByRole('link', {
+          name: `Explore ${name}`,
+        }),
+      ).toBeInTheDocument()
+    }
+  })
+
+  test('displays the correct category photographs', () => {
+    renderHome()
+
+    const section = screen.getByRole('region', {
+      name: 'Shop by Category',
+    })
+
+    const expectedImages = [
+      ['Peripherals', 'type-75-keyboard.webp'],
+      ['Workspace', 'elevate-monitor-stand.webp'],
+      ['Connectivity', 'connect-usb-c-hub.webp'],
+      ['Essentials', 'focus-developer-notebook.webp'],
+    ]
+
+    for (const [name, filename] of expectedImages) {
+      const card = within(section).getByRole('link', {
+        name: `Explore ${name}`,
+      })
+
+      expect(
+        within(card).getByAltText(''),
+      ).toHaveAttribute(
+        'src',
+        `${import.meta.env.BASE_URL}images/products/${filename}`,
+      )
+    }
+  })
+
+  test.each([
+    {
+      state: 'loading',
+      loading: true,
+      error: null,
+    },
+    {
+      state: 'error',
+      loading: false,
+      error: new Error('API unavailable'),
+    },
+    {
+      state: 'empty',
+      loading: false,
+      error: null,
+    },
+  ])('keeps category navigation available during the $state state', ({
+    loading,
+    error,
+  }) => {
+    useProducts.mockReturnValue({
+      products: [],
+      loading,
+      error,
+    })
+
+    renderHome()
+
+    const section = screen.getByRole('region', {
+      name: 'Shop by Category',
+    })
+
+    expect(section).toBeVisible()
+
+    expect(
+      within(section).getAllByRole('link'),
+    ).toHaveLength(4)
   })
 })
