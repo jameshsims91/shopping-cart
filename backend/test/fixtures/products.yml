@@ -1,21 +1,31 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
-one:
-  name: MyString
-  slug: MyString
-  description: MyText
-  price_cents: 1
-  category: MyString
-  image_url: MyString
-  active: false
+keyboard:
+  name: Type 75 Mechanical Keyboard
+  slug: type-75-mechanical-keyboard
+  description: A compact mechanical keyboard designed for productive workspaces.
+  price_cents: 12999
+  category: Peripherals
+  image_url: /images/products/type-75-keyboard.webp
+  active: true
+  featured: true
+
+desk_mat:
+  name: Grid XL Desk Mat
+  slug: grid-xl-desk-mat
+  description: An extended desk mat with a smooth and durable surface.
+  price_cents: 3499
+  category: Workspace
+  image_url: /images/products/grid-xl-desk-mat.webp
+  active: true
   featured: false
 
-two:
-  name: MyString
-  slug: MyString
-  description: MyText
-  price_cents: 1
-  category: MyString
-  image_url: MyString
+archived_product:
+  name: Legacy USB Hub
+  slug: legacy-usb-hub
+  description: A discontinued USB connectivity accessory.
+  price_cents: 2499
+  category: Connectivity
+  image_url: /images/products/legacy-usb-hub.webp
   active: false
-  featured: false
+  featured: true

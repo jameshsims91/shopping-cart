@@ -3,5 +3,9 @@ Rails.application.routes.draw do
 
   namespace :api do
     get "health", to: "health#show"
+
+    get "products", to: "products#index"
+    get "products/featured", to: "products#featured"
+    get "products/:slug", to: "products#show", as: :product
   end
 end
