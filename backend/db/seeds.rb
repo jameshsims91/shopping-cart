@@ -5,7 +5,7 @@ products = [
     description: "A compact mechanical keyboard designed for focused, work, comfortable typing, and minimalist desk setups.",
     price_cents: 12999,
     category: "Peripherals",
-    image_url: "/images/products/type-74-keyboard.webp",
+    image_url: "/images/products/type-75-keyboard.webp",
     featured: true
   },
   {
