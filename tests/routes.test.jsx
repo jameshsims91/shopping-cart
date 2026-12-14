@@ -3,6 +3,7 @@ import { describe, test, expect } from 'vitest'
 import { createMemoryRouter, RouterProvider, matchRoutes, } from 'react-router'
 import routes from '../src/routes'
 import ProductDetails from '../src/products/details/ProductDetails'
+import CheckoutSuccess from '../src/checkout/CheckoutSuccess'
 
 function renderRoute(path) {
   // Reuse the application's route definitions while using
@@ -104,5 +105,54 @@ describe('Application routes', () => {
     expect(productRoute.route.element.type).toBe(
       ProductDetails,
     )
+  })
+
+  test('renders the checkout return page', () => {
+    renderRoute(
+      '/checkout/success?session_id=cs_test_example'
+    )
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Checkout return received.',
+        level: 1,
+      })
+    ).toBeInTheDocument()
+  })
+
+  test('sets the checkout return page title', () => {
+    renderRoute(
+      '/checkout/success?session_id=cs_test_example'
+    )
+
+    expect(document.title).toBe(
+      'Checkout Return | STACK / SUPPLY'
+    )
+  })
+
+  test('matches the checkout route with the deployment basename', () => {
+    const matches = matchRoutes(
+      routes.routes,
+      '/shopping-cart/checkout/success',
+      '/shopping-cart/'
+    )
+
+    const checkoutRoute = matches?.at(-1)
+
+    expect(checkoutRoute).toBeDefined()
+
+    expect(checkoutRoute.route.element.type).toBe(
+      CheckoutSuccess
+    )
+  })
+
+  test('renders the unavailable state without a session reference', () => {
+    renderRoute('/checkout/success')
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Checkout session unavailable.',
+      })
+    ).toBeInTheDocument()
   })
 })

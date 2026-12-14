@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import styles from './CartSummary.module.css'
 
-function CartSummary({ cartCount, cartTotal }) {
+function CartSummary({ cartCount, cartTotal, onCheckout, checkoutLoading = false, checkoutError = '', }) {
   return (
     <aside
       className={styles.cartSummary}
@@ -32,14 +32,14 @@ function CartSummary({ cartCount, cartTotal }) {
         <div className={styles.summaryRow}>
           <dt>Shipping</dt>
           <dd className={styles.pendingAmount}>
-            Calculated at checkout
+            Not charged in demo
           </dd>
         </div>
 
         <div className={styles.summaryRow}>
           <dt>Taxes</dt>
           <dd className={styles.pendingAmount}>
-            Calculated at checkout
+            Not charged in demo
           </dd>
         </div>
 
@@ -50,24 +50,47 @@ function CartSummary({ cartCount, cartTotal }) {
       </dl>
 
       <p className={styles.estimateNotice}>
-        Shipping and taxes are not included in this estimate.
+        Prices and availability are verified at checkout.
+        No shipping or taxes are charged in this demo.
       </p>
 
       <button
         className={styles.checkoutButton}
         type="button"
-        disabled
+        onClick={onCheckout}
+        disabled={checkoutLoading || cartCount === 0}
+        aria-busy={checkoutLoading}
         aria-describedby="checkout-notice"
       >
-        Checkout — Coming Soon
+        {checkoutLoading
+          ? 'Preparing Checkout...'
+          : 'Proceed to Checkout'}
       </button>
+
+      {checkoutLoading && (
+        <p
+          className={styles.checkoutStatus}
+          role="status"
+        >
+          Connecting to secure Stripe Checkout.
+        </p>
+      )}
+
+      {checkoutError && (
+        <p
+          className={styles.checkoutError}
+          role="alert"
+        >
+          {checkoutError}
+        </p>
+      )}
 
       <p
         className={styles.checkoutNotice}
         id="checkout-notice"
       >
-        Demonstration storefront — no real purchases
-        or payments.
+        Secure Stripe sandbox checkout.
+        Test payments only — no real charges.
       </p>
 
       <Link

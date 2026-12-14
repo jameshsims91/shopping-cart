@@ -11,6 +11,7 @@ function App() {
     '/': 'STACK / SUPPLY — Upgrade Your Workspace',
     '/shop': 'Shop Collection | STACK / SUPPLY',
     '/cart': 'Your Cart | STACK / SUPPLY',
+    '/checkout/success': 'Checkout Return | STACK / SUPPLY',
   }
   const pageTitle = pageTitles[pathname]
 

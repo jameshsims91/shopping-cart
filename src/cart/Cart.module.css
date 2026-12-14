@@ -92,3 +92,47 @@
     font-size: var(--text-base);
   }
 }
+
+.cancellationNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+
+  border: 1px solid var(--color-control-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.cancellationNotice p {
+  margin: var(--space-2) 0 0;
+
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.dismissNotice {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-md);
+
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  font: inherit;
+  font-weight: var(--weight-medium);
+}
+
+.dismissNotice:hover {
+  background: var(--color-background);
+}

@@ -4,18 +4,21 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import CartSummary from '../src/cart/CartSummary'
 
 function renderCartSummary(
   cartCount = 3,
-  cartTotal = 294.97
+  cartTotal = 294.97,
+  props = {}
 ) {
   return render(
     <MemoryRouter>
       <CartSummary
         cartCount={cartCount}
         cartTotal={cartTotal}
+        {...props}
       />
     </MemoryRouter>
   )
@@ -66,48 +69,48 @@ describe('CartSummary', () => {
     ).toHaveTextContent('$294.97')
   })
 
-  test('marks shipping as pending checkout', () => {
+  test('marks shipping as not charged in demo', () => {
     renderCartSummary()
 
     expect(
       getSummaryValue('Shipping')
-    ).toHaveTextContent('Calculated at checkout')
+    ).toHaveTextContent('Not charged in demo')
   })
 
-  test('marks taxes as pending checkout', () => {
+  test('marks taxes as not charged in demo', () => {
     renderCartSummary()
 
     expect(
       getSummaryValue('Taxes')
-    ).toHaveTextContent('Calculated at checkout')
+    ).toHaveTextContent('Not charged in demo')
   })
 
-  test('explains that the estimate excludes shipping and taxes', () => {
+  test('explains pricing verifiction and demo charges', () => {
     renderCartSummary()
 
     expect(
       screen.getByText(
-        'Shipping and taxes are not included in this estimate.'
+        'Prices and availability are verified at checkout. No shipping or taxes are charged in this demo.'
       )
     ).toBeInTheDocument()
   })
 
-  test('keeps checkout disabled', () => {
+  test('enables checkout for a populated cart', () => {
     renderCartSummary()
 
     expect(
       screen.getByRole('button', {
-        name: 'Checkout — Coming Soon',
+        name: 'Proceed to Checkout',
       })
-    ).toBeDisabled()
+    ).toBeEnabled()
   })
 
-  test('displays the demonstration storefront notice', () => {
+  test('displays the sandbox checkout notice', () => {
     renderCartSummary()
 
     expect(
       screen.getByText(
-        'Demonstration storefront — no real purchases or payments.'
+        'Secure Stripe sandbox checkout. Test payments only — no real charges.'
       )
     ).toBeInTheDocument()
   })
@@ -117,10 +120,10 @@ describe('CartSummary', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Checkout — Coming Soon',
+        name: 'Proceed to Checkout',
       })
     ).toHaveAccessibleDescription(
-      'Demonstration storefront — no real purchases or payments.'
+      'Secure Stripe sandbox checkout. Test payments only — no real charges.'
     )
   })
 
@@ -186,5 +189,63 @@ describe('CartSummary', () => {
     expect(
       getSummaryValue('Estimated total')
     ).toHaveTextContent('$40.00')
+  })
+
+  test('calls the checkout handler when clicked', async () => {
+    const user = userEvent.setup()
+    const onCheckout = vi.fn()
+
+    renderCartSummary(3, 294.97, { onCheckout })
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    expect(onCheckout).toHaveBeenCalledTimes(1)
+  })
+
+  test('disables checkout for zero items', () => {
+    renderCartSummary(0, 0)
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    ).toBeDisabled()
+  })
+
+  test('displays an accessible checkout loading state', () => {
+    renderCartSummary(3, 294.97, {
+      checkoutLoading: true,
+    })
+
+    const button = screen.getByRole('button', {
+      name: 'Preparing Checkout...',
+    })
+
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Connecting to secure Stripe Checkout.'
+    )
+  })
+
+  test('displays checkout errors and allows retrying', () => {
+    renderCartSummary(3, 294.97, {
+      checkoutError: 'Unable to connect to the checkout service.',
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to connect to the checkout service.'
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    ).toBeEnabled()
   })
 })

@@ -1,11 +1,20 @@
-
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { describe, test, expect } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router'
+import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { CartProvider } from '../src/CartProvider'
 import { useCart } from '../src/useCart'
 import Cart from '../src/cart/Cart'
+import { createCheckoutSession, redirectToCheckout, } from '../src/api/checkoutService'
+
+vi.mock('../src/api/checkoutService', () => ({
+  createCheckoutSession: vi.fn(),
+  redirectToCheckout: vi.fn(),
+}))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
 
 const hoodie = {
   id: 2,
@@ -42,11 +51,22 @@ function CartTestWrapper() {
   )
 }
 
-function renderCart() {
+function LocationDisplay() {
+  const { search } = useLocation()
+
+  return (
+    <span data-testid="location-search">
+      {search}
+    </span>
+  )
+}
+
+function renderCart(path = '/cart') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <CartProvider>
         <CartTestWrapper />
+        <LocationDisplay />
       </CartProvider>
     </MemoryRouter>
   )
@@ -214,7 +234,7 @@ describe('Cart', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Checkout — Coming Soon',
+        name: 'Proceed to Checkout',
       })
     ).not.toBeInTheDocument()
   })
@@ -228,5 +248,325 @@ describe('Cart', () => {
 
     expect(screen.getByText('Total items:').parentElement).toHaveTextContent('2')
     expectOrderTotal('$45.00')
+  })
+
+  test('requests checkout using the current cart', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession).mockResolvedValue(
+      'https://checkout.stripe.com/example'
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add two hoodies' })
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add print' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    expect(createCheckoutSession).toHaveBeenCalledWith([
+      { ...hoodie, quantity: 2 },
+      { ...print, quantity: 1 },
+    ])
+  })
+
+  test('redirects to Stripe after session creation', async () => {
+    const user = userEvent.setup()
+    const checkoutUrl = 'https://checkout.stripe.com/example'
+
+    vi.mocked(createCheckoutSession).mockResolvedValue(
+      checkoutUrl
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    await waitFor(() => {
+      expect(redirectToCheckout).toHaveBeenCalledWith(
+        checkoutUrl
+      )
+    })
+  })
+
+  test('prevents repeated checkout requests while pending', async () => {
+    const user = userEvent.setup()
+
+    let resolveCheckout
+
+    vi.mocked(createCheckoutSession).mockReturnValue(
+      new Promise((resolve) => {
+        resolveCheckout = resolve
+      })
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    const loadingButton = screen.getByRole('button', {
+      name: 'Preparing Checkout...',
+    })
+
+    expect(loadingButton).toBeDisabled()
+
+    await user.click(loadingButton)
+
+    expect(createCheckoutSession).toHaveBeenCalledTimes(1)
+    expect(redirectToCheckout).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveCheckout('https://checkout.stripe.com/example')
+    })
+
+    expect(redirectToCheckout).toHaveBeenCalledTimes(1)
+  })
+
+  test('displays checkout errors and preserves cart contents', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession).mockRejectedValue(
+      new Error('Checkout unavailable')
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Checkout unavailable'
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    ).toBeEnabled()
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Weapon X Hoodie',
+      })
+    ).toBeInTheDocument()
+
+    expectOrderTotal('$40.00')
+    expect(redirectToCheckout).not.toHaveBeenCalled()
+  })
+
+  test('allows checkout to succeed after a failed request', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession)
+      .mockRejectedValueOnce(new Error('Checkout unavailable'))
+      .mockResolvedValueOnce(
+        'https://checkout.stripe.com/example'
+      )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    await waitFor(() => {
+      expect(redirectToCheckout).toHaveBeenCalledTimes(1)
+    })
+
+    expect(createCheckoutSession).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('does not clear the cart when redirecting to Stripe', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession).mockResolvedValue(
+      'https://checkout.stripe.com/example'
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add two hoodies' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    await waitFor(() => {
+      expect(redirectToCheckout).toHaveBeenCalledTimes(1)
+    })
+
+    expect(
+      screen.getByRole('spinbutton', {
+        name: 'Weapon X Hoodie quantity',
+      })
+    ).toHaveValue(2)
+
+    expectOrderTotal('$80.00')
+  })
+
+  test('displays the checkout cancellation notice', () => {
+    renderCart('/cart?checkout=cancelled')
+
+    expect(
+      screen.getByText('Checkout cancelled.')
+        .closest('[role="status"]')
+    ).toBeInTheDocument()
+  })
+
+  test('does not display cancellation during normal cart navigation', () => {
+    renderCart('/cart')
+
+    expect(
+      screen.queryByText('Checkout cancelled.')
+    ).not.toBeInTheDocument()
+  })
+
+  test('ignores unrelated checkout query values', () => {
+    renderCart('/cart?checkout=unknown')
+
+    expect(
+      screen.queryByText('Checkout cancelled.')
+    ).not.toBeInTheDocument()
+  })
+
+  test('dismisses the cancellation notification', async () => {
+    const user = userEvent.setup()
+
+    renderCart('/cart?checkout=cancelled')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Dismiss' })
+    )
+
+    expect(
+      screen.queryByText('Checkout cancelled.')
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByTestId('location-search')
+    ).toBeEmptyDOMElement()
+  })
+
+  test('preserves unrelated query parameters when dismissing', async () => {
+    const user = userEvent.setup()
+
+    renderCart('/cart?checkout=cancelled&source=demo')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Dismiss' })
+    )
+
+    expect(
+      screen.getByTestId('location-search')
+    ).toHaveTextContent('?source=demo')
+  })
+
+  test('preserves cart contents when dismissing cancellation', async () => {
+    const user = userEvent.setup()
+
+    renderCart('/cart?checkout=cancelled')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add two hoodies',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Dismiss' })
+    )
+
+    expect(
+      screen.getByRole('spinbutton', {
+        name: 'Weapon X Hoodie quantity',
+      })
+    ).toHaveValue(2)
+
+    expectOrderTotal('$80.00')
+  })
+
+  test('dismisses cancellation when checkout is restarted', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession).mockResolvedValue(
+      'https://checkout.stripe.com/example'
+    )
+
+    renderCart('/cart?checkout=cancelled')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Proceed to Checkout',
+      })
+    )
+
+    await waitFor(() => {
+      expect(redirectToCheckout).toHaveBeenCalledTimes(1)
+    })
+
+    expect(
+      screen.queryByText('Checkout cancelled.')
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByTestId('location-search')
+    ).toBeEmptyDOMElement()
+
+    expectOrderTotal('$40.00')
   })
 })

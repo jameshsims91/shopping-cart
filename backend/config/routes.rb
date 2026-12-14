@@ -7,5 +7,7 @@ Rails.application.routes.draw do
     get "products", to: "products#index"
     get "products/featured", to: "products#featured"
     get "products/:slug", to: "products#show", as: :product
+
+    post "checkout", to: "checkout#create"
   end
 end

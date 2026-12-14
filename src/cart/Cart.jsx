@@ -1,11 +1,30 @@
-import { Link } from 'react-router'
+import { useState, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import styles from './Cart.module.css'
 import { useCart } from '../useCart'
+import { createCheckoutSession, redirectToCheckout } from '../api/checkoutService'
 import CartItem from './CartItem'
 import CartSummary from './CartSummary'
 import EmptyCart from './EmptyCart'
 
 const Cart = () => {
+
+  const [checkoutLoading, setCheckoutLoading] = useState(false)
+  const [checkoutError, setCheckoutError] = useState('')
+  const checkoutPending = useRef(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const checkoutCancelled =
+    searchParams.get('checkout') === 'cancelled'
+
+  const dismissCancellation = () => {
+    const nextParams = new URLSearchParams(searchParams)
+
+    nextParams.delete('checkout')
+
+    setSearchParams(nextParams, { replace: true })
+  }
+
   const {
     cartItems,
     updateQuantity,
@@ -13,6 +32,34 @@ const Cart = () => {
     cartCount,
     cartTotal,
   } = useCart()
+
+  const handleCheckout = async () => {
+    if (checkoutPending.current || cartItems.length === 0) {
+      return
+    }
+
+    checkoutPending.current = true
+    setCheckoutLoading(true)
+    setCheckoutError('')
+    if (checkoutCancelled) {
+      dismissCancellation()
+    }
+
+    try {
+      const checkoutUrl = await createCheckoutSession(cartItems)
+
+      redirectToCheckout(checkoutUrl)
+    } catch (error) {
+      checkoutPending.current = false
+      setCheckoutLoading(false)
+
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to start checkout. Please try again.'
+      )
+    }
+  }
 
   return (
     <div className={styles.cartContainer}>
@@ -45,6 +92,27 @@ const Cart = () => {
         </p>
       </header>
 
+      {checkoutCancelled && (
+        <div className={styles.cancellationNotice}>
+          <div role="status">
+            <strong>Checkout cancelled.</strong>
+
+            <p>
+              Your cart has been saved.
+              You can resume checkout whenever you are ready.
+            </p>
+          </div>
+
+          <button
+            className={styles.dismissNotice}
+            type="button"
+            onClick={dismissCancellation}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {cartItems.length === 0 ? (
         <EmptyCart />
       ) : (
@@ -66,6 +134,9 @@ const Cart = () => {
           <CartSummary
             cartCount={cartCount}
             cartTotal={cartTotal}
+            onCheckout={handleCheckout}
+            checkoutLoading={checkoutLoading}
+            checkoutError={checkoutError}
           />
         </div>
       )}
