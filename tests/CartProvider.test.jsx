@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { CartContext } from '../src/CartContext'
 import { CartProvider } from '../src/CartProvider'
 import { test, describe, expect } from 'vitest'
+import { CART_STORAGE_KEY, loadCart, } from '../src/cart/cartStorage'
 
 function CartTestComponent() {
   const {
@@ -18,7 +19,11 @@ function CartTestComponent() {
   const shirt = {
     id: 1,
     name: 'Test Shirt',
+    slug: 'test-shirt',
+    category: 'Essentials',
     price: 20,
+    priceCents: 2000,
+    image: '/images/test-shirt.webp',
   }
 
   return (
@@ -120,6 +125,119 @@ describe('CartProvider', () => {
 
     expect(screen.getByTestId('cart-items')).toHaveTextContent('[]')
     expect(screen.getByTestId('cart-total')).toHaveTextContent('0.00')
+  })
+
+  test('saves newly added products to storage', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add shirt',
+      })
+    )
+
+    expect(loadCart()).toHaveLength(1)
+
+    expect(loadCart()[0]).toMatchObject({
+      id: 1,
+      quantity: 1,
+      price: 20,
+    })
+  })
+
+  test('restores cart contents after remounting', () => {
+    const { unmount } = renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add two shirts',
+      })
+    )
+
+    unmount()
+
+    renderCart()
+
+    expect(
+      screen.getByTestId('cart-count')
+    ).toHaveTextContent(/^2$/)
+
+    expect(
+      screen.getByTestId('cart-total')
+    ).toHaveTextContent(/^40.00$/)
+  })
+
+  test('restores updated quantities after remounting', () => {
+    const { unmount } = renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add shirt',
+      })
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Set quantity to three',
+      })
+    )
+
+    unmount()
+
+    renderCart()
+
+    expect(
+      screen.getByTestId('cart-count')
+    ).toHaveTextContent(/^3$/)
+
+    expect(
+      screen.getByTestId('cart-total')
+    ).toHaveTextContent(/^60.00$/)
+  })
+
+  test('preserves an empty cart after removal and remounting', () => {
+    const { unmount } = renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add shirt',
+      })
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove shirt',
+      })
+    )
+
+    unmount()
+
+    renderCart()
+
+    expect(
+      screen.getByTestId('cart-items')
+    ).toHaveTextContent('[]')
+
+    expect(loadCart()).toEqual([])
+  })
+
+  test('starts safely when stored cart data is corrupted', () => {
+    localStorage.setItem(
+      CART_STORAGE_KEY,
+      'invalid-json'
+    )
+
+    renderCart()
+
+    expect(
+      screen.getByTestId('cart-items')
+    ).toHaveTextContent('[]')
+
+    expect(
+      screen.getByTestId('cart-count')
+    ).toHaveTextContent(/^0$/)
+
+    expect(loadCart()).toEqual([])
   })
 })
 

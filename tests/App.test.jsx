@@ -36,6 +36,8 @@ function renderApp(initialEntry = '/') {
       <Routes>
         <Route path="/" element={<App />}>
           <Route index element={<TestPage />} />
+          <Route path="shop" element={<TestPage />} />
+          <Route path="cart" element={<TestPage />} />
           <Route
             path="cart-test"
             element={<CartContextTestPage />}
@@ -132,5 +134,37 @@ describe('App', () => {
     expect(
       screen.getByRole('contentinfo'),
     ).toBeInTheDocument()
+  })
+
+  test('sets the Home page title', () => {
+    renderApp('/')
+
+    expect(document.title).toBe(
+      'STACK / SUPPLY — Upgrade Your Workspace'
+    )
+  })
+
+  test('sets the Shop page title', () => {
+    renderApp('/shop')
+
+    expect(document.title).toBe(
+      'Shop Collection | STACK / SUPPLY'
+    )
+  })
+
+  test('preserves the Shop title with search parameters', () => {
+    renderApp('/shop?category=Peripherals&q=keyboard')
+
+    expect(document.title).toBe(
+      'Shop Collection | STACK / SUPPLY'
+    )
+  })
+
+  test('sets the Cart page title', () => {
+    renderApp('/cart')
+
+    expect(document.title).toBe(
+      'Your Cart | STACK / SUPPLY'
+    )
   })
 })

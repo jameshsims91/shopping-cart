@@ -60,7 +60,7 @@ describe('Application routes', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: "YOU'VE LEFT THE SHOP",
+        name: "Page not found.",
       })
     ).toBeInTheDocument()
   })

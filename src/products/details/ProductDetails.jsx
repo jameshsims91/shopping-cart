@@ -15,27 +15,45 @@ function ProductDetails() {
   } = useProduct(slug)
 
   if (loading) {
-    return <ProductDetailsState state="loading" />
+    return (
+      <>
+        <title>Loading Product | STACK / SUPPLY</title>
+        <ProductDetailsState state="loading" />
+      </>
+    )
   }
 
   if (error) {
     return (
-      <ProductDetailsState
-        state="error"
-        onRetry={retry}
-      />
+      <>
+        <title>Unable to Load Product | STACK / SUPPLY</title>
+
+        <ProductDetailsState
+          state="error"
+          onRetry={retry}
+        />
+      </>
     )
   }
 
   if (notFound) {
-    return <ProductDetailsState state="not-found" />
+    return (
+      <>
+        <title>Product Not Found | STACK / SUPPLY</title>
+        <ProductDetailsState state="not-found" />
+      </>
+    )
   }
 
   return (
-    <ProductDetailsContent
-      key={product.id}
-      product={product}
-    />
+    <>
+      <title>{`${product.name} | STACK / SUPPLY`}</title>
+
+      <ProductDetailsContent
+        key={product.id}
+        product={product}
+      />
+    </>
   )
 }
 

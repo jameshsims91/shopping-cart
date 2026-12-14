@@ -394,4 +394,60 @@ describe('ProductDetails', () => {
       }),
     ).toBeInTheDocument()
   })
+
+  test('sets the product-specific page title', () => {
+    renderProductDetails()
+
+    expect(document.title).toBe(
+      `${mockProduct.name} | STACK / SUPPLY`
+    )
+  })
+
+  test('sets the loading page title', () => {
+    vi.mocked(useProduct).mockReturnValue({
+      product: null,
+      loading: true,
+      error: null,
+      notFound: false,
+      retry: mockRetry,
+    })
+
+    renderProductDetails()
+
+    expect(document.title).toBe(
+      'Loading Product | STACK / SUPPLY'
+    )
+  })
+
+  test('sets the API error page title', () => {
+    vi.mocked(useProduct).mockReturnValue({
+      product: null,
+      loading: false,
+      error: new Error('API unavailable'),
+      notFound: false,
+      retry: mockRetry,
+    })
+
+    renderProductDetails()
+
+    expect(document.title).toBe(
+      'Unable to Load Product | STACK / SUPPLY'
+    )
+  })
+
+  test('sets the product not-found page title', () => {
+    vi.mocked(useProduct).mockReturnValue({
+      product: null,
+      loading: false,
+      error: null,
+      notFound: true,
+      retry: mockRetry,
+    })
+
+    renderProductDetails('nonexistent-product')
+
+    expect(document.title).toBe(
+      'Product Not Found | STACK / SUPPLY'
+    )
+  })
 })
