@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, test, expect } from 'vitest'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, matchRoutes, } from 'react-router'
 import routes from '../src/routes'
+import ProductDetails from '../src/products/details/ProductDetails'
 
 function renderRoute(path) {
   // Reuse the application's route definitions while using
@@ -62,5 +63,46 @@ describe('Application routes', () => {
         name: "YOU'VE LEFT THE SHOP",
       })
     ).toBeInTheDocument()
+  })
+
+  test('matches the dynamic product details route', () => {
+    const matches = matchRoutes(
+      routes.routes,
+      '/shop/type-75-mechanical-keyboard',
+    )
+
+    const productRoute = matches?.at(-1)
+
+    expect(productRoute).toBeDefined()
+
+    expect(productRoute.route.path).toBe('shop/:slug')
+
+    expect(productRoute.params.slug).toBe(
+      'type-75-mechanical-keyboard',
+    )
+
+    expect(productRoute.route.element.type).toBe(
+      ProductDetails,
+    )
+  })
+
+  test('matches product details with the deployment basename', () => {
+    const matches = matchRoutes(
+      routes.routes,
+      '/shopping-cart/shop/precision-wireless-mouse',
+      '/shopping-cart/',
+    )
+
+    const productRoute = matches?.at(-1)
+
+    expect(productRoute).toBeDefined()
+
+    expect(productRoute.params.slug).toBe(
+      'precision-wireless-mouse',
+    )
+
+    expect(productRoute.route.element.type).toBe(
+      ProductDetails,
+    )
   })
 })

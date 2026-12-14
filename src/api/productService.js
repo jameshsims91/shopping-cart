@@ -48,3 +48,33 @@ export async function getProducts() {
 export async function getFeaturedProducts() {
   return fetchProductList(`${PRODUCTS_URL}/featured`)
 }
+
+export async function getProductBySlug(slug) {
+  const response = await fetch(
+    `${PRODUCTS_URL}/${encodeURIComponent(slug)}`
+  )
+
+  if (response.status === 404) {
+    return null
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch product: ${response.status}`
+    )
+  }
+
+  const product = await response.json()
+
+  if (
+    !product ||
+    typeof product !== 'object' ||
+    Array.isArray(product)
+  ) {
+    throw new Error(
+      'Invalid product data: expected an object'
+    )
+  }
+
+  return normalizeProduct(product)
+}

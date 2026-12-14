@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest'
 import {
   getProducts,
   getFeaturedProducts,
+  getProductBySlug,
 } from '../src/api/productService'
 
 const API_BASE_URL = (
@@ -186,6 +187,118 @@ describe('getFeaturedProducts', () => {
 
     await expect(getFeaturedProducts()).rejects.toThrow(
       'Failed to fetch products: 503',
+    )
+  })
+})
+
+describe('getProductBySlug', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const apiProduct = {
+    id: 1,
+    name: 'Type 75 Mechanical Keyboard',
+    slug: 'type-75-mechanical-keyboard',
+    price_cents: 12999,
+    description: 'A compact mechanical keyboard',
+    category: 'Peripherals',
+    image_url: '/images/products/type-75-keyboard.webp',
+    featured: true,
+  }
+
+  test('retrieves a product using its slug', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => apiProduct,
+    })
+
+    await getProductBySlug(apiProduct.slug)
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `/products/${apiProduct.slug}`,
+      ),
+    )
+  })
+
+  test('normalizes individual product data', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => apiProduct,
+    })
+
+    const product = await getProductBySlug(
+      apiProduct.slug,
+    )
+
+    expect(product).toEqual({
+      id: 1,
+      name: apiProduct.name,
+      slug: apiProduct.slug,
+      price: 129.99,
+      priceCents: 12999,
+      description: apiProduct.description,
+      category: apiProduct.category,
+      image:
+        `${import.meta.env.BASE_URL}images/products/type-75-keyboard.webp`,
+      featured: true,
+    })
+  })
+
+  test('returns null when a product does not exist', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+    })
+
+    await expect(
+      getProductBySlug('nonexistent-product'),
+    ).resolves.toBeNull()
+  })
+
+  test('throws an error when the API fails', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+    })
+
+    await expect(
+      getProductBySlug(apiProduct.slug),
+    ).rejects.toThrow('Failed to fetch product: 500')
+  })
+
+  test('rejects invalid product response data', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    })
+
+    await expect(
+      getProductBySlug(apiProduct.slug),
+    ).rejects.toThrow(
+      'Invalid product data: expected an object',
+    )
+  })
+
+  test('encodes the product slug in the request URL', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => apiProduct,
+    })
+
+    await getProductBySlug('test/product')
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/products/test%2Fproduct'),
     )
   })
 })

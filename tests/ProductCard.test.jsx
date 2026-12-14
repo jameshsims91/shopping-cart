@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import {
   beforeEach,
   describe,
@@ -29,6 +30,14 @@ const mockProduct = {
   featured: true,
 }
 
+function renderProductCard(product = mockProduct) {
+  return render(
+    <MemoryRouter>
+      <ProductCard product={product} />
+    </MemoryRouter>
+  )
+}
+
 describe('ProductCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -39,7 +48,7 @@ describe('ProductCard', () => {
   })
 
   test('renders the product information', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     expect(
       screen.getByRole('heading', {
@@ -57,7 +66,7 @@ describe('ProductCard', () => {
   })
 
   test('starts at quantity one with decrement disabled and add enabled', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const quantity = screen.getByRole('spinbutton', {
       name: `${mockProduct.name} quantity`,
@@ -82,7 +91,7 @@ describe('ProductCard', () => {
   test('increases and decreases quantity', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const quantity = screen.getByRole('spinbutton')
 
@@ -113,7 +122,7 @@ describe('ProductCard', () => {
   test('adds selected quantity to cart and resets to one', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const increase = screen.getByRole('button', {
       name: `Increase ${mockProduct.name} quantity`,
@@ -140,7 +149,7 @@ describe('ProductCard', () => {
   })
 
   test('does not automatically add products when rendered', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     expect(screen.getByRole('spinbutton')).toHaveValue(1)
     expect(mockAddToCart).not.toHaveBeenCalled()
@@ -149,7 +158,7 @@ describe('ProductCard', () => {
   test('does not add products when changing quantity', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const increase = screen.getByRole('button', {
       name: `Increase ${mockProduct.name} quantity`,
@@ -170,7 +179,7 @@ describe('ProductCard', () => {
   test('allows customers to add exactly one product', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     await user.click(
       screen.getByRole('button', {
@@ -189,7 +198,7 @@ describe('ProductCard', () => {
   test('prevents quantities below one', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const quantity = screen.getByRole('spinbutton')
 
@@ -222,7 +231,7 @@ describe('ProductCard', () => {
   })
 
   test('normalizes decimal quantities to whole numbers', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const quantity = screen.getByRole('spinbutton')
 
@@ -235,7 +244,7 @@ describe('ProductCard', () => {
   })
 
   test('displays the product category', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     expect(
       screen.getByText(mockProduct.category),
@@ -248,9 +257,7 @@ describe('ProductCard', () => {
       category: undefined,
     }
 
-    render(
-      <ProductCard product={productWithoutCategory} />,
-    )
+    renderProductCard(productWithoutCategory)
 
     expect(
       screen.getByRole('heading', {
@@ -270,7 +277,7 @@ describe('ProductCard', () => {
   })
 
   test('uses lazy loading for product images', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const image = screen.getByRole('img', {
       name: mockProduct.name,
@@ -280,7 +287,7 @@ describe('ProductCard', () => {
   })
 
   test('defines image dimensions and asynchronous decoding', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const image = screen.getByRole('img', {
       name: mockProduct.name,
@@ -292,7 +299,7 @@ describe('ProductCard', () => {
   })
 
   test('provides an accessible quantity control group', () => {
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const quantityGroup = screen.getByRole('group', {
       name: `${mockProduct.name} quantity controls`,
@@ -320,7 +327,7 @@ describe('ProductCard', () => {
   test('supports adding products using the keyboard', async () => {
     const user = userEvent.setup()
 
-    render(<ProductCard product={mockProduct} />)
+    renderProductCard()
 
     const addButton = screen.getByRole('button', {
       name: 'Add to Cart',
@@ -340,5 +347,45 @@ describe('ProductCard', () => {
     expect(
       screen.getByRole('spinbutton'),
     ).toHaveValue(1)
+  })
+
+  test('links the product image to its details page', () => {
+    renderProductCard()
+
+    expect(
+      screen.getByRole('link', {
+        name: `View ${mockProduct.name} details`,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/shop/${mockProduct.slug}`,
+    )
+  })
+
+  test('links the product name to its details page', () => {
+    renderProductCard()
+
+    expect(
+      screen.getByRole('link', {
+        name: mockProduct.name,
+        exact: true,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/shop/${mockProduct.slug}`,
+    )
+  })
+
+  test('keeps purchase controls independent of product links', () => {
+    renderProductCard()
+
+    const addButton = screen.getByRole('button', {
+      name: 'Add to Cart',
+    })
+
+    const quantity = screen.getByRole('spinbutton')
+
+    expect(addButton.closest('a')).toBeNull()
+    expect(quantity.closest('a')).toBeNull()
   })
 })

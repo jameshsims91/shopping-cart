@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useCart } from '../useCart'
 import styles from './ProductCard.module.css'
+import { Link } from 'react-router'
 
 function ProductCard({ product }) {
   const [quantity, setQuantity] = useState(1)
@@ -20,7 +21,11 @@ function ProductCard({ product }) {
 
   return (
     <article className={styles.productCard}>
-      <div className={styles.imageContainer}>
+      <Link
+        className={styles.imageContainer}
+        to={`/shop/${product.slug}`}
+        aria-label={`View ${product.name} details`}
+      >
         <img
           className={styles.productImage}
           src={product.image}
@@ -30,7 +35,7 @@ function ProductCard({ product }) {
           loading="lazy"
           decoding="async"
         />
-      </div>
+      </Link>
 
       <div className={styles.productInfo}>
         {product.category && (
@@ -40,7 +45,12 @@ function ProductCard({ product }) {
         )}
 
         <h2 className={styles.productName}>
-          {product.name}
+          <Link
+            className={styles.productLink}
+            to={`/shop/${product.slug}`}
+          >
+            {product.name}
+          </Link>
         </h2>
 
         <p className={styles.productPrice}>
