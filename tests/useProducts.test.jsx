@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor, act } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   getProducts,
@@ -181,5 +181,40 @@ describe('useProducts', () => {
 
     expect(getProducts).toHaveBeenCalledTimes(1)
     expect(getFeaturedProducts).toHaveBeenCalledTimes(1)
+  })
+
+  test('recovers from an API failure after retrying', async () => {
+    const recoveredProducts = [
+      {
+        id: 1,
+        name: 'Type 75 Mechanical Keyboard',
+        priceCents: 12999,
+      },
+    ]
+
+    vi.mocked(getProducts)
+      .mockRejectedValueOnce(new Error('API unavailable'))
+      .mockResolvedValueOnce(recoveredProducts)
+
+    const { result } = renderHook(() => useProducts())
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.error).toBeTruthy()
+    })
+
+    act(() => {
+      result.current.retry()
+    })
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.error).toBeNull()
+      expect(result.current.products).toEqual(
+        recoveredProducts
+      )
+    })
+
+    expect(getProducts).toHaveBeenCalledTimes(2)
   })
 })

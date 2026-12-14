@@ -33,7 +33,10 @@ describe('Application routes', () => {
     renderRoute('/shop')
 
     expect(
-      screen.getByRole('heading', { name: 'Welcome to the Shop' })
+      screen.getByRole('heading', {
+        name: 'Shop Collection',
+        level: 1,
+      }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('main'),

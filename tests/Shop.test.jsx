@@ -14,6 +14,8 @@ import {
   vi,
 } from 'vitest'
 
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+
 import { CartProvider } from '../src/CartProvider'
 import { useCart } from '../src/useCart'
 import Shop from '../src/products/shop/Shop'
@@ -48,6 +50,59 @@ const mockProducts = [
   },
 ]
 
+const deskMat = {
+  id: 103,
+  name: 'Grid XL Desk Mat',
+  slug: 'grid-xl-desk-mat',
+  price: 34.99,
+  priceCents: 3499,
+  description: 'A spacious mat for your workspace.',
+  category: 'Workspace',
+  image: '/images/products/grid-xl-desk-mat.webp',
+  featured: false,
+}
+
+const usbHub = {
+  id: 104,
+  name: 'Connect USB-C Hub',
+  slug: 'connect-usb-c-hub',
+  price: 59.99,
+  priceCents: 5999,
+  description: 'Expand connectivity in your workspace.',
+  category: 'Connectivity',
+  image: '/images/products/connect-usb-c-hub.webp',
+  featured: false,
+}
+
+const notebook = {
+  id: 105,
+  name: 'Focus Developer Notebook',
+  slug: 'focus-developer-notebook',
+  price: 19.99,
+  priceCents: 1999,
+  description: 'Organize your ideas and daily tasks.',
+  category: 'Essentials',
+  image: '/images/products/focus-developer-notebook.webp',
+  featured: false,
+}
+
+const categoryTestProducts = [
+  ...mockProducts,
+  deskMat,
+  usbHub,
+  notebook,
+]
+
+function renderCategoryShop(initialEntry = '/shop') {
+  useProducts.mockReturnValue({
+    products: categoryTestProducts,
+    loading: false,
+    error: null,
+  })
+
+  return renderShop(initialEntry)
+}
+
 const keyboard = mockProducts[0]
 const mouse = mockProducts[1]
 
@@ -70,11 +125,41 @@ function ShopTestWrapper() {
   )
 }
 
-function renderShop() {
+function RouterTestControls() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  return (
+    <>
+      <output data-testid="current-url">
+        {location.pathname}{location.search}
+      </output>
+
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+      >
+        Browser Back
+      </button>
+
+      <button
+        type="button"
+        onClick={() => navigate(1)}
+      >
+        Browser Forward
+      </button>
+    </>
+  )
+}
+
+function renderShop(initialEntry = '/shop') {
   return render(
-    <CartProvider>
-      <ShopTestWrapper />
-    </CartProvider>
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <CartProvider>
+        <ShopTestWrapper />
+        <RouterTestControls />
+      </CartProvider>
+    </MemoryRouter>
   )
 }
 
@@ -89,6 +174,23 @@ function getProductCard(productName) {
 function getCartItems() {
   return JSON.parse(
     screen.getByTestId('cart-items').textContent,
+  )
+}
+
+function getCurrentSearchParams() {
+  const currentUrl =
+    screen.getByTestId('current-url').textContent
+
+  return new URL(
+    currentUrl,
+    `http://localhost`,
+  ).searchParams
+}
+
+function getDisplayedProductNames() {
+  return screen.getAllByRole('article').map(
+    (card) =>
+      within(card).getByRole('heading').textContent
   )
 }
 
@@ -110,12 +212,19 @@ describe('Shop', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Welcome to the Shop',
+        name: 'Shop Collection',
+        level: 1,
       }),
     ).toBeInTheDocument()
 
     expect(
-      screen.getByText('Browse our awesome products here!'),
+      screen.getByText('The Collection'),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Purposefully selected essentials for your ideal workspace.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -466,5 +575,1316 @@ describe('Shop', () => {
     expect(
       within(mouseCard).getByRole('spinbutton'),
     ).toHaveValue(1)
+  })
+  test('renders the product search field', () => {
+    renderShop()
+
+    expect(
+      screen.getByRole('searchbox', {
+        name: 'Search products',
+      }),
+    ).toHaveValue('')
+  })
+
+  test('filters products by name', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'Type 75',
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('heading', {
+        name: mouse.name,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  test('filters products by description', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'compact',
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('filters products by category', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'Peripherals',
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(2)
+  })
+
+  test.each([
+    'KEYBOARD',
+    'Keyboard',
+    'key',
+    '  keyboard  ',
+  ])('normalizes and matches the query "%s"', async (query) => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      query,
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('displays all products for a whitespace-only query', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      '   ',
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(mockProducts.length)
+  })
+
+  test('displays a no-results message for unmatched searches', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'nonexistent-product',
+    )
+
+    const catalog = screen.getByRole('region', {
+      name: 'Product catalog',
+    })
+
+    expect(
+      within(catalog).getByRole('status'),
+    ).toHaveTextContent('No matching products found.')
+
+    expect(
+      within(catalog).queryAllByRole('article'),
+    ).toHaveLength(0)
+  })
+
+  test('restores the full catalog when the search is cleared', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.type(search, 'keyboard')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    await user.clear(search)
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(mockProducts.length)
+  })
+
+  test('allows filtered products to be added to the cart', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'keyboard',
+    )
+
+    const card = getProductCard(keyboard.name)
+
+    await user.click(
+      within(card).getByRole('button', {
+        name: `Increase ${keyboard.name} quantity`,
+      }),
+    )
+
+    await user.click(
+      within(card).getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    expect(
+      screen.getByTestId('cart-count').textContent,
+    ).toBe('2')
+
+    expect(
+      screen.getByTestId('cart-total').textContent,
+    ).toBe('259.98')
+
+    expect(getCartItems()).toHaveLength(1)
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: keyboard.id,
+      quantity: 2,
+    })
+  })
+
+  test('preserves cart contents when search results change', async () => {
+    const user = userEvent.setup()
+
+    renderShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.type(search, 'keyboard')
+
+    await user.click(
+      within(
+        getProductCard(keyboard.name),
+      ).getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    await user.clear(search)
+    await user.type(search, 'mouse')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByTestId('cart-count').textContent,
+    ).toBe('1')
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: keyboard.id,
+      quantity: 1,
+    })
+  })
+
+  test('does not modify the original product catalog', async () => {
+    const user = userEvent.setup()
+    const originalProducts = structuredClone(mockProducts)
+
+    renderShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.type(search, 'keyboard')
+    await user.clear(search)
+    await user.type(search, 'mouse')
+
+    expect(mockProducts).toEqual(originalProducts)
+  })
+
+  test('renders the category filters', () => {
+    renderCategoryShop()
+
+    expect(
+      screen.getByRole('group', {
+        name: 'Filter by category',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(5)
+  })
+
+  test.each([
+    ['Peripherals', 2],
+    ['Workspace', 1],
+    ['Connectivity', 1],
+    ['Essentials', 1],
+  ])('filters the %s category correctly', async (
+    category,
+    expectedCount,
+  ) => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: category,
+      }),
+    )
+
+    const cards = screen.getAllByRole('article')
+
+    expect(cards).toHaveLength(expectedCount)
+
+    cards.forEach((card) => {
+      expect(
+        within(card).getByText(category, {
+          exact: true,
+        }),
+      ).toBeInTheDocument()
+    })
+  })
+
+  test('matches the exact category instead of descriptions', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: deskMat.name,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('heading', {
+        name: usbHub.name,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  test('restores all products when selecting All Products', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'All Products',
+      }),
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(categoryTestProducts.length)
+  })
+
+  test('combines search and category filtering', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'workspace',
+    )
+
+    expect(
+      screen.getByRole('heading', {
+        name: deskMat.name,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('heading', {
+        name: usbHub.name,
+      }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: deskMat.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('preserves the search query when changing categories', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.type(search, 'workspace')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    )
+
+    expect(search).toHaveValue('workspace')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: usbHub.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('preserves the selected category when clearing search', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    await user.type(search, 'desk')
+    await user.clear(search)
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+  })
+
+  test('displays no results for incompatible filters', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'keyboard',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    const catalog = screen.getByRole('region', {
+      name: 'Product catalog',
+    })
+
+    expect(
+      within(catalog).getByRole('status'),
+    ).toHaveTextContent('No matching products found.')
+
+    expect(
+      within(catalog).queryAllByRole('article'),
+    ).toHaveLength(0)
+  })
+
+  test('supports adding category-filtered products to the cart', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    const card = getProductCard(deskMat.name)
+
+    await user.click(
+      within(card).getByRole('button', {
+        name: `Increase ${deskMat.name} quantity`,
+      }),
+    )
+
+    await user.click(
+      within(card).getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    expect(
+      screen.getByTestId('cart-count').textContent,
+    ).toBe('2')
+
+    expect(
+      screen.getByTestId('cart-total').textContent,
+    ).toBe('69.98')
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: deskMat.id,
+      quantity: 2,
+    })
+  })
+
+  test('preserves cart contents when changing categories', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    await user.click(
+      within(
+        getProductCard(deskMat.name),
+      ).getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Essentials',
+      }),
+    )
+
+    expect(
+      screen.queryByRole('heading', {
+        name: deskMat.name,
+      }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByTestId('cart-count').textContent,
+    ).toBe('1')
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: deskMat.id,
+      quantity: 1,
+    })
+  })
+
+  test('does not modify the original category catalog', async () => {
+    const user = userEvent.setup()
+    const originalProducts = structuredClone(
+      categoryTestProducts,
+    )
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    )
+
+    expect(categoryTestProducts).toEqual(
+      originalProducts,
+    )
+  })
+  test('applies a category from the initial URL', () => {
+    renderCategoryShop('/shop?category=Workspace')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: deskMat.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('applies a search query from the initial URL', () => {
+    renderCategoryShop('/shop?q=keyboard')
+
+    expect(
+      screen.getByRole('searchbox'),
+    ).toHaveValue('keyboard')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('applies both filters from the initial URL', () => {
+    renderCategoryShop(
+      '/shop?q=workspace&category=Connectivity',
+    )
+
+    expect(
+      screen.getByRole('searchbox'),
+    ).toHaveValue('workspace')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: usbHub.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('defaults to All Products for an invalid URL category', () => {
+    renderCategoryShop('/shop?category=Invalid')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'All Products',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(categoryTestProducts.length)
+  })
+
+  test('updates the URL when selecting a category', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    expect(
+      getCurrentSearchParams().get('category'),
+    ).toBe('Workspace')
+  })
+
+  test('updates the URL when entering a search query', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'keyboard',
+    )
+
+    expect(
+      getCurrentSearchParams().get('q'),
+    ).toBe('keyboard')
+  })
+
+  test('preserves the category when updating search', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop('/shop?category=Workspace')
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'desk',
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.get('q')).toBe('desk')
+    expect(params.get('category')).toBe('Workspace')
+  })
+
+  test('preserves the search query when changing categories', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop('/shop?q=workspace')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.get('q')).toBe('workspace')
+    expect(params.get('category')).toBe('Connectivity')
+  })
+
+  test('removes the search parameter when clearing search', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?q=workspace&category=Workspace',
+    )
+
+    await user.clear(screen.getByRole('searchbox'))
+
+    const params = getCurrentSearchParams()
+
+    expect(params.has('q')).toBe(false)
+    expect(params.get('category')).toBe('Workspace')
+  })
+
+  test('removes the category parameter when selecting All Products', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?q=workspace&category=Workspace',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'All Products',
+      }),
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.has('category')).toBe(false)
+    expect(params.get('q')).toBe('workspace')
+  })
+
+  test('preserves unrelated URL parameters', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop('/shop?source=homepage')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'desk',
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.get('source')).toBe('homepage')
+    expect(params.get('category')).toBe('Workspace')
+    expect(params.get('q')).toBe('desk')
+  })
+
+  test('restores category selections using browser history', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Browser Back',
+      }),
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      getCurrentSearchParams().get('category'),
+    ).toBe('Workspace')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Browser Forward',
+      }),
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Connectivity',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      getCurrentSearchParams().get('category'),
+    ).toBe('Connectivity')
+  })
+
+  test('replaces history entries when typing search queries', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Peripherals',
+      }),
+    )
+
+    await user.type(
+      screen.getByRole('searchbox'),
+      'keyboard',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Browser Back',
+      }),
+    )
+
+    expect(
+      screen.getByTestId('current-url'),
+    ).toHaveTextContent(/^\/shop$/)
+
+    expect(
+      screen.getByRole('searchbox'),
+    ).toHaveValue('')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(categoryTestProducts.length)
+  })
+
+  test('preserves typed whitespace while normalizing search results', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    const search = screen.getByRole('searchbox')
+
+    await user.type(search, '  keyboard  ')
+
+    expect(search).toHaveValue('  keyboard  ')
+
+    expect(
+      getCurrentSearchParams().get('q'),
+    ).toBe('  keyboard  ')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(1)
+
+    expect(
+      screen.getByRole('heading', {
+        name: keyboard.name,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  test('displays the full catalog for whitespace-only URL searches', () => {
+    renderCategoryShop('/shop?q=%20%20%20')
+
+    expect(
+      screen.getAllByRole('article'),
+    ).toHaveLength(categoryTestProducts.length)
+  })
+
+  test('renders Featured sorting by default', () => {
+    renderCategoryShop()
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Sort by',
+      }),
+    ).toHaveValue('featured')
+
+    expect(getDisplayedProductNames()).toEqual([
+      keyboard.name,
+      mouse.name,
+      deskMat.name,
+      usbHub.name,
+      notebook.name,
+    ])
+  })
+
+  test.each([
+    ['price-asc', [
+      notebook.name,
+      deskMat.name,
+      usbHub.name,
+      mouse.name,
+      keyboard.name,
+    ]],
+    ['price-desc', [
+      keyboard.name,
+      mouse.name,
+      usbHub.name,
+      deskMat.name,
+      notebook.name,
+    ]],
+    ['name-asc', [
+      usbHub.name,
+      notebook.name,
+      deskMat.name,
+      mouse.name,
+      keyboard.name,
+    ]],
+    ['name-desc', [
+      keyboard.name,
+      mouse.name,
+      deskMat.name,
+      notebook.name,
+      usbHub.name,
+    ]],
+  ])('displays products in %s order', async (
+    option,
+    expectedNames,
+  ) => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.selectOptions(
+      screen.getByRole('combobox', {
+        name: 'Sort by',
+      }),
+      option,
+    )
+
+    expect(getDisplayedProductNames()).toEqual(
+      expectedNames,
+    )
+  })
+
+  test('applies sorting from the initial URL', () => {
+    renderCategoryShop('/shop?sort=price-asc')
+
+    expect(
+      screen.getByRole('combobox'),
+    ).toHaveValue('price-asc')
+
+    expect(getDisplayedProductNames()).toEqual([
+      notebook.name,
+      deskMat.name,
+      usbHub.name,
+      mouse.name,
+      keyboard.name,
+    ])
+  })
+
+  test('defaults to Featured for an invalid URL sort', () => {
+    renderCategoryShop('/shop?sort=invalid')
+
+    expect(
+      screen.getByRole('combobox'),
+    ).toHaveValue('featured')
+  })
+
+  test('updates the URL when sorting changes', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-desc',
+    )
+
+    expect(
+      getCurrentSearchParams().get('sort'),
+    ).toBe('price-desc')
+  })
+
+  test('preserves search and category parameters when sorting', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?q=peripherals&category=Peripherals',
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-asc',
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.get('q')).toBe('peripherals')
+    expect(params.get('category')).toBe('Peripherals')
+    expect(params.get('sort')).toBe('price-asc')
+
+    expect(getDisplayedProductNames()).toEqual([
+      mouse.name,
+      keyboard.name,
+    ])
+  })
+
+  test('removes sort from the URL when selecting Featured', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?sort=price-asc&category=Peripherals',
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'featured',
+    )
+
+    const params = getCurrentSearchParams()
+
+    expect(params.has('sort')).toBe(false)
+    expect(params.get('category')).toBe('Peripherals')
+
+    expect(getDisplayedProductNames()).toEqual([
+      keyboard.name,
+      mouse.name,
+    ])
+  })
+
+  test('sorts search results without restoring excluded products', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop('/shop?q=workspace')
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-desc',
+    )
+
+    expect(getDisplayedProductNames()).toEqual([
+      usbHub.name,
+      deskMat.name,
+    ])
+  })
+
+  test('restores sorting preferences through browser history', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-asc',
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-desc',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Browser Back',
+      }),
+    )
+
+    expect(
+      screen.getByRole('combobox'),
+    ).toHaveValue('price-asc')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Browser Forward',
+      }),
+    )
+
+    expect(
+      screen.getByRole('combobox'),
+    ).toHaveValue('price-desc')
+  })
+
+  test('preserves product quantities when sorting changes', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop()
+
+    await user.click(
+      within(
+        getProductCard(keyboard.name),
+      ).getByRole('button', {
+        name: `Increase ${keyboard.name} quantity`,
+      }),
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'price-asc',
+    )
+
+    expect(
+      within(
+        getProductCard(keyboard.name),
+      ).getByRole('spinbutton', {
+        name: `${keyboard.name} quantity`,
+      }),
+    ).toHaveValue(2)
+  })
+
+  test('preserves cart contents and catalog data when sorting', async () => {
+    const user = userEvent.setup()
+
+    const originalProducts = structuredClone(
+      categoryTestProducts,
+    )
+
+    renderCategoryShop()
+
+    await user.click(
+      within(
+        getProductCard(keyboard.name),
+      ).getByRole('button', {
+        name: 'Add to Cart',
+      }),
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox'),
+      'name-asc',
+    )
+
+    expect(
+      screen.getByTestId('cart-count').textContent,
+    ).toBe('1')
+
+    expect(
+      screen.getByTestId('cart-total').textContent,
+    ).toBe('129.99')
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: keyboard.id,
+      quantity: 1,
+    })
+
+    expect(categoryTestProducts).toEqual(
+      originalProducts,
+    )
+  })
+
+  test('displays the correct filtered result count', async () => {
+    const user = userEvent.setup()
+
+    const { container } = renderCategoryShop()
+
+    const count = container.querySelector(
+      '[aria-live="polite"]'
+    )
+
+    expect(count).toHaveTextContent(
+      'Showing 5 of 5 products'
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Workspace',
+      })
+    )
+
+    expect(count).toHaveTextContent(
+      'Showing 1 of 5 products'
+    )
+  })
+
+  test('resets all catalog filters while preserving unrelated parameters', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?q=workspace&category=Workspace&sort=price-asc&source=homepage'
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Clear filters',
+        exact: true,
+      })
+    )
+
+    expect(screen.getByRole('searchbox'))
+      .toHaveValue('')
+
+    expect(screen.getByRole('combobox'))
+      .toHaveValue('featured')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'All Products',
+      })
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    expect(screen.getAllByRole('article'))
+      .toHaveLength(categoryTestProducts.length)
+
+    const params = getCurrentSearchParams()
+
+    expect(params.has('q')).toBe(false)
+    expect(params.has('category')).toBe(false)
+    expect(params.has('sort')).toBe(false)
+    expect(params.get('source')).toBe('homepage')
+  })
+
+  test('clears invalid URL filter parameters', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?category=Invalid&sort=invalid'
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Clear filters',
+        exact: true,
+      })
+    )
+
+    expect(getCurrentSearchParams().toString())
+      .toBe('')
+  })
+
+  test('restores the catalog from the no-results state', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop('/shop?q=nonexistent')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Clear search and filters',
+      })
+    )
+
+    expect(screen.getAllByRole('article'))
+      .toHaveLength(categoryTestProducts.length)
+  })
+
+  test('preserves cart contents when clearing filters', async () => {
+    const user = userEvent.setup()
+
+    renderCategoryShop(
+      '/shop?category=Peripherals'
+    )
+
+    await user.click(
+      within(
+        getProductCard(keyboard.name)
+      ).getByRole('button', {
+        name: 'Add to Cart',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Clear filters',
+        exact: true,
+      })
+    )
+
+    expect(screen.getByTestId('cart-count'))
+      .toHaveTextContent('1')
+
+    expect(getCartItems()[0]).toMatchObject({
+      id: keyboard.id,
+      quantity: 1,
+    })
+  })
+
+  test('invokes the product retry function after an API error', async () => {
+    const user = userEvent.setup()
+    const retry = vi.fn()
+
+    useProducts.mockReturnValue({
+      products: [],
+      loading: false,
+      error: new Error('API unavailable'),
+      retry,
+    })
+
+    renderShop()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Try again',
+      })
+    )
+
+    expect(retry).toHaveBeenCalledTimes(1)
   })
 })

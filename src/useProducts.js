@@ -8,6 +8,11 @@ export function useProducts({ featured = false } = {}) {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [retryCount, setRetryCount] = useState(0)
+
+  function retry() {
+    setRetryCount((previousCount) => previousCount + 1)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -40,7 +45,7 @@ export function useProducts({ featured = false } = {}) {
     return () => {
       cancelled = true
     }
-  }, [featured])
+  }, [featured, retryCount])
 
-  return { products, loading, error }
+  return { products, loading, error, retry }
 }

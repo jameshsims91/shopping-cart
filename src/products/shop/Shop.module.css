@@ -2,32 +2,137 @@
   width: 100%;
 }
 
-.title {
-  margin: 0 0 12px;
-  color: var(--color-text);
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  font-weight: 800;
-  text-align: center;
+/* ========================================
+   Shop page header
+   ======================================== */
+
+.shopHeader {
+  margin-bottom: var(--space-10);
+  padding-block: var(--space-8);
+
+  border-bottom: 1px solid var(--color-border);
 }
 
-.text {
-  margin: 0 0 32px;
+.eyebrow {
+  margin: 0 0 var(--space-3);
+
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0 0 var(--space-4);
+
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.04em;
+}
+
+.description {
+  max-width: 600px;
+  margin: 0;
+
   color: var(--color-muted);
-  text-align: center;
-  line-height: 1.6;
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+}
+
+/* ========================================
+   Product catalog
+   ======================================== */
+.catalogControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  margin-bottom: var(--space-8);
+}
+
+.searchSortRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.catalogResults {
+  margin-bottom: var(--space-6);
+}
+
+.catalogSection {
+  width: 100%;
+  min-width: 0;
 }
 
 .merchGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
+  gap: var(--space-6);
 }
 
-@media (max-width: 750px) {
+/* ========================================
+   Product states
+   ======================================== */
+
+.statusMessage,
+.errorMessage {
+  margin: 0;
+  padding: var(--space-8);
+
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+
+  font-size: var(--text-base);
+  text-align: center;
+}
+
+.statusMessage {
+  color: var(--color-muted);
+}
+
+.errorMessage {
+  color: var(--color-error);
+}
+
+/* ========================================
+   Responsive layout
+   ======================================== */
+
+@media (max-width: 1199px) {
+  .merchGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
   .merchGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-4)
+  }
+}
+
+@media (max-width: 600px) {
+  .shopHeader {
+    margin-bottom: var(--space-6);
+    padding-block: var(--space-6);
+  }
+
+  .description {
+    font-size: var(--text-base);
+  }
+
+  .searchSortRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
   }
 }
 

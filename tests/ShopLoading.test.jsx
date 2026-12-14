@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import {
   beforeEach,
   afterEach,
@@ -65,7 +66,9 @@ describe('Shop product loading UI', () => {
   })
 
   test('displays a loading message while fetching products', () => {
-    render(<Shop />)
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(
       screen.getByText(/loading products/i),
@@ -81,7 +84,9 @@ describe('Shop product loading UI', () => {
       error: new Error('Failed to fetch products'),
     })
 
-    render(<Shop />)
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(
       screen.getByText(/unable to load products/i),
@@ -101,7 +106,9 @@ describe('Shop product loading UI', () => {
       error: null,
     })
 
-    render(<Shop />)
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(
       screen.getByText(/no products available/i),
@@ -125,7 +132,9 @@ describe('Shop product loading UI', () => {
       error: null,
     })
 
-    render(<Shop />)
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(
       screen.getAllByRole('article'),
@@ -192,7 +201,9 @@ describe('Shop product loading UI', () => {
   })
 
   test('transitions from loading to displaying products', () => {
-    const { rerender } = render(<Shop />)
+    const { rerender } = render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(
       screen.getByText(/loading products/i),
@@ -222,7 +233,9 @@ describe('Shop product loading UI', () => {
   })
 
   test('does not automatically add products to the cart after loading', () => {
-    const { rerender } = render(<Shop />)
+    const { rerender } = render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
 
     expect(mockAddToCart).not.toHaveBeenCalled()
 
@@ -239,5 +252,92 @@ describe('Shop product loading UI', () => {
     ).toHaveLength(mockProducts.length)
 
     expect(mockAddToCart).not.toHaveBeenCalled()
+  })
+  test.each([
+    {
+      state: 'loading',
+      products: [],
+      loading: true,
+      error: null,
+    },
+    {
+      state: 'error',
+      products: [],
+      loading: false,
+      error: new Error('API unavailable'),
+    },
+    {
+      state: 'empty',
+      products: [],
+      loading: false,
+      error: null,
+    },
+    {
+      state: 'success',
+      products: mockProducts,
+      loading: false,
+      error: null,
+    },
+  ])('preserves the shop branding during the $state state', ({
+    products,
+    loading,
+    error,
+  }) => {
+    vi.mocked(useProducts).mockReturnValue({
+      products,
+      loading,
+      error,
+    })
+
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Shop Collection',
+        level: 1,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText('The Collection'),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Purposefully selected essentials for your ideal workspace.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  test('marks the product catalog as busy while loading', () => {
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
+
+    expect(
+      screen.getByRole('region', {
+        name: 'Product catalog',
+      }),
+    ).toHaveAttribute('aria-busy', 'true')
+  })
+
+  test('marks the product catalog as ready after loading', () => {
+    vi.mocked(useProducts).mockReturnValue({
+      products: mockProducts,
+      loading: false,
+      error: null,
+    })
+
+    render(<Shop />, {
+      wrapper: MemoryRouter,
+    })
+
+    expect(
+      screen.getByRole('region', {
+        name: 'Product catalog',
+      }),
+    ).toHaveAttribute('aria-busy', 'false')
   })
 })
