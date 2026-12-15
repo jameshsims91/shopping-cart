@@ -1,12 +1,68 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { useCart } from '../useCart'
 import { getOrder } from '../api/orderService'
-import {
-  isValidOrderPublicId,
-  loadOrderCredentials,
-} from '../orders/orderStorage'
+import { isValidOrderPublicId, loadOrderCredentials, } from '../orders/orderStorage'
 import OrderDetails from '../orders/OrderDetails'
 import styles from './CheckoutSuccess.module.css'
+
+const POLL_INTERVAL_MS = 2000
+const MAX_POLL_ATTEMPTS = 5
+
+const PAYMENT_MESSAGES = {
+  pending: {
+    title: 'Payment verification pending',
+    description: 'Waiting for Stripe payment confirmation.',
+  },
+  paid: {
+    title: 'Sandbox payment confirmed',
+    description:
+      'Your sandbox payment has been verified and your order is marked as paid.',
+  },
+  failed: {
+    title: 'Payment unsuccessful',
+    description: 'Your order has not been paid.',
+  },
+  expired: {
+    title: 'Checkout session expired',
+    description:
+      'Return to your cart to start a new checkout.',
+  },
+  unavailable: {
+    title: 'Payment verification unavailable',
+    description:
+      'Payment and order confirmation are not yet available.',
+  },
+}
+
+function PaymentNotice({ status }) {
+  const message =
+    PAYMENT_MESSAGES[status] ??
+    PAYMENT_MESSAGES.unavailable
+
+  return (
+    <div
+      className={styles.notice}
+      role="status"
+      aria-label="Payment verification"
+    >
+      <strong>{message.title}</strong>
+
+      <p>{message.description}</p>
+
+      <p>
+        No real charges have been made.
+      </p>
+
+      <p>
+        {status === 'paid'
+          ? 'Review your cart for any remaining items.'
+          : 'Your cart has been preserved.'
+        }
+      </p>
+    </div>
+  )
+}
 
 function OrderLookup({ publicId }) {
   const [result, setResult] = useState({
@@ -15,10 +71,14 @@ function OrderLookup({ publicId }) {
     error: '',
   })
 
+  const { reconcilePaidCart } = useCart()
+
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
+    let timeoutId
+    let remainingPolls = MAX_POLL_ATTEMPTS
 
     async function retrieveOrder() {
       const credentials = loadOrderCredentials(publicId)
@@ -39,12 +99,37 @@ function OrderLookup({ publicId }) {
           credentials.accessToken
         )
 
-        if (active) {
-          setResult({
-            status: 'success',
-            order,
-            error: '',
-          })
+        if (!active) {
+          return
+        }
+
+        const shouldPoll =
+          order.status === 'pending' &&
+          remainingPolls > 0
+
+        setResult({
+          status: 'success',
+          order,
+          error: '',
+          polling: shouldPoll,
+          checking: false,
+        })
+
+        if (shouldPoll) {
+          remainingPolls -= 1
+
+          timeoutId = setTimeout(() => {
+            if (!active) {
+              return
+            }
+
+            setResult((previous) => ({
+              ...previous,
+              checking: true,
+            }))
+
+            retrieveOrder()
+          }, POLL_INTERVAL_MS)
         }
       } catch (error) {
         if (active) {
@@ -63,8 +148,22 @@ function OrderLookup({ publicId }) {
 
     return () => {
       active = false
+      clearTimeout(timeoutId)
     }
   }, [publicId, attempt])
+
+  useEffect(() => {
+    if (
+      result.status === 'success' &&
+      result.order?.status === 'paid'
+    ) {
+      reconcilePaidCart(result.order)
+    }
+  }, [
+    result.status,
+    result.order,
+    reconcilePaidCart,
+  ])
 
   function retry() {
     setResult({
@@ -107,7 +206,32 @@ function OrderLookup({ publicId }) {
     )
   }
 
-  return <OrderDetails order={result.order} />
+  return (
+    <>
+      <PaymentNotice status={result.order.status} />
+
+      <OrderDetails order={result.order} />
+
+      {result.order.status === 'pending' && (
+        <>
+          <p className={styles.lookupMessage}>
+            {result.polling
+              ? 'Checking payment status automatically...'
+              : 'Automatic checks have paused. You can check again.'}
+          </p>
+
+          <button
+            type="button"
+            className={`${styles.secondaryAction} ${styles.refreshAction}`}
+            onClick={retry}
+            disabled={result.checking}
+          >
+            Check payment status
+          </button>
+        </>
+      )}
+    </>
+  )
 }
 
 function CheckoutSuccess() {
@@ -168,19 +292,9 @@ function CheckoutSuccess() {
           </p>
         )}
 
-        <div
-          className={styles.notice}
-          role="status"
-          aria-label="Payment verification"
-        >
-          <strong>Payment verification pending</strong>
-
-          <p>
-            No real charges have been made.
-            Your cart has been preserved.
-            Payment and order confirmation are not yet available.
-          </p>
-        </div>
+        {!hasOrderReference && (
+          <PaymentNotice status="unavailable" />
+        )}
 
         <div className={styles.actions}>
           <Link

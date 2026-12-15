@@ -197,3 +197,14 @@
   font: inherit;
   cursor: pointer;
 }
+
+.refreshAction {
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.refreshAction:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_190740) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_204212) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,6 +63,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_190740) do
     t.index ["category"], name: "index_products_on_category"
     t.index ["slug"], name: "index_products_on_slug", unique: true
     t.check_constraint "price_cents > 0", name: "products_positive_price"
+  end
+
+  create_table "stripe_webhook_events", force: :cascade do |t|
+    t.string "stripe_event_id", null: false
+    t.string "event_type", null: false
+    t.string "stripe_session_id", null: false
+    t.datetime "processed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["stripe_event_id"], name: "index_stripe_webhook_events_on_stripe_event_id", unique: true
+    t.index ["stripe_session_id"], name: "index_stripe_webhook_events_on_stripe_session_id"
   end
 
   add_foreign_key "order_items", "orders"

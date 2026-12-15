@@ -7,6 +7,7 @@ import { useCart } from '../src/useCart'
 import Cart from '../src/cart/Cart'
 import { createCheckoutSession, redirectToCheckout } from '../src/api/checkoutService'
 import { loadOrderCredentials } from '../src/orders/orderStorage'
+import { CHECKOUT_SNAPSHOT_PREFIX, loadCheckoutSnapshot, } from '../src/orders/checkoutSnapshot'
 
 vi.mock('../src/api/checkoutService', () => ({
   createCheckoutSession: vi.fn(),
@@ -281,8 +282,20 @@ describe('Cart', () => {
     )
 
     expect(createCheckoutSession).toHaveBeenCalledWith([
-      { ...hoodie, quantity: 2 },
-      { ...print, quantity: 1 },
+      {
+        ...hoodie,
+        quantity: 2,
+        cartLineId: expect.stringMatching(
+          /^[0-9a-f-]{36}$/i
+        ),
+      },
+      {
+        ...print,
+        quantity: 1,
+        cartLineId: expect.stringMatching(
+          /^[0-9a-f-]{36}$/i
+        ),
+      },
     ])
   })
 
@@ -641,6 +654,127 @@ describe('Cart', () => {
       expect(
         screen.getByRole('button', { name: 'Proceed to Checkout' })
       ).toBeEnabled()
+
+      expectOrderTotal('$40.00')
+    } finally {
+      storageSpy.mockRestore()
+    }
+  })
+
+  test('saves the checkout snapshot before redirecting to Stripe', async () => {
+    const user = userEvent.setup()
+    let snapshotAtRedirect
+
+    vi.mocked(createCheckoutSession)
+      .mockResolvedValue(checkoutResponse)
+
+    vi.mocked(redirectToCheckout)
+      .mockImplementation(() => {
+        snapshotAtRedirect = loadCheckoutSnapshot(
+          checkoutResponse.publicId
+        )
+      })
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add two hoodies' })
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Proceed to Checkout' })
+    )
+
+    expect(snapshotAtRedirect).toEqual([
+      {
+        productId: hoodie.id,
+        quantity: 2,
+        cartLineId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      },
+    ])
+  })
+
+  test('preserves the original snapshot if the cart changes during checkout', async () => {
+    const user = userEvent.setup()
+    let resolveCheckout
+
+    vi.mocked(createCheckoutSession).mockReturnValue(
+      new Promise((resolve) => {
+        resolveCheckout = resolve
+      })
+    )
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Proceed to Checkout' })
+    )
+
+    const submittedItems =
+      vi.mocked(createCheckoutSession).mock.calls[0][0]
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add print' })
+    )
+
+    await act(async () => {
+      resolveCheckout(checkoutResponse)
+    })
+
+    expect(
+      loadCheckoutSnapshot(checkoutResponse.publicId)
+    ).toEqual([
+      {
+        productId: hoodie.id,
+        quantity: 1,
+        cartLineId: submittedItems[0].cartLineId,
+      },
+    ])
+  })
+
+  test('allows checkout when snapshot storage is unavailable', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession)
+      .mockResolvedValue(checkoutResponse)
+
+    const originalSetItem = Storage.prototype.setItem
+
+    const storageSpy = vi.spyOn(
+      Storage.prototype,
+      'setItem'
+    ).mockImplementation(function (key, value) {
+      if (key.startsWith(CHECKOUT_SNAPSHOT_PREFIX)) {
+        throw new Error('Snapshot storage unavailable')
+      }
+
+      return originalSetItem.call(this, key, value)
+    })
+
+    try {
+      renderCart()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Add hoodie' })
+      )
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Proceed to Checkout',
+        })
+      )
+
+      expect(redirectToCheckout).toHaveBeenCalledWith(
+        checkoutResponse.checkoutUrl
+      )
+
+      expect(
+        loadCheckoutSnapshot(checkoutResponse.publicId)
+      ).toBeNull()
 
       expectOrderTotal('$40.00')
     } finally {

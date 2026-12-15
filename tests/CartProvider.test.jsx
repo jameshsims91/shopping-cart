@@ -239,5 +239,112 @@ describe('CartProvider', () => {
 
     expect(loadCart()).toEqual([])
   })
+
+  test('assigns an identifier to newly added cart items', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    expect(loadCart()[0].cartLineId).toMatch(
+      /^[0-9a-f-]{36}$/i
+    )
+  })
+
+  test('changes the identifier when additional units are added', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    const originalId = loadCart()[0].cartLineId
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add two shirts' })
+    )
+
+    expect(loadCart()[0].cartLineId).not.toBe(originalId)
+    expect(loadCart()[0].quantity).toBe(3)
+  })
+
+  test('changes the identifier after a quantity update', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    const originalId = loadCart()[0].cartLineId
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Set quantity to three',
+      })
+    )
+
+    expect(loadCart()[0].cartLineId).not.toBe(originalId)
+  })
+
+  test('preserves the identifier when quantity is unchanged', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Set quantity to three',
+      })
+    )
+
+    const originalId = loadCart()[0].cartLineId
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Set quantity to three',
+      })
+    )
+
+    expect(loadCart()[0].cartLineId).toBe(originalId)
+  })
+
+  test('preserves cart line identity after remounting', () => {
+    const { unmount } = renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    const originalId = loadCart()[0].cartLineId
+
+    unmount()
+
+    renderCart()
+
+    expect(loadCart()[0].cartLineId).toBe(originalId)
+  })
+
+  test('assigns a new identifier when a removed product is re-added', () => {
+    renderCart()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    const originalId = loadCart()[0].cartLineId
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove shirt' })
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add shirt' })
+    )
+
+    expect(loadCart()[0].cartLineId).not.toBe(originalId)
+  })
 })
 

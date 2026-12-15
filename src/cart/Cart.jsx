@@ -4,6 +4,7 @@ import styles from './Cart.module.css'
 import { useCart } from '../useCart'
 import { createCheckoutSession, redirectToCheckout } from '../api/checkoutService'
 import { saveOrderCredentials } from '../orders/orderStorage'
+import { createCheckoutSnapshot, saveCheckoutSnapshot } from '../orders/checkoutSnapshot'
 import CartItem from './CartItem'
 import CartSummary from './CartSummary'
 import EmptyCart from './EmptyCart'
@@ -47,6 +48,8 @@ const Cart = () => {
     }
 
     try {
+      const snapshot = createCheckoutSnapshot(cartItems)
+
       const checkout = await createCheckoutSession(cartItems)
 
       const credentialsSaved = saveOrderCredentials(
@@ -57,6 +60,13 @@ const Cart = () => {
       if (!credentialsSaved) {
         throw new Error(
           'Unable to save order access. Please enable browser session storage and try again.'
+        )
+      }
+
+      if (snapshot) {
+        saveCheckoutSnapshot(
+          checkout.publicId,
+          snapshot
         )
       }
 

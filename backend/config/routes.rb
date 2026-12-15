@@ -11,5 +11,9 @@ Rails.application.routes.draw do
     post "checkout", to: "checkout#create"
 
     get "orders/:public_id", to: "orders#show", as: :order
+
+    post "webhooks/stripe",
+         to: "stripe_webhooks#create",
+         as: :stripe_webhook
   end
 end
