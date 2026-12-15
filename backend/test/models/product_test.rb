@@ -126,4 +126,21 @@ class ProductTest < ActiveSupport::TestCase
     assert_not_includes result, products(:desk_mat)
     assert_not_includes result, products(:archived_product)
   end
+
+    test "has many historical order items" do
+    product = products(:keyboard)
+
+    assert_includes product.order_items,
+                    order_items(:pending_keyboard)
+
+    assert_includes product.order_items,
+                    order_items(:paid_keyboard)
+  end
+
+  test "restricts deletion when historical order items exist" do
+    product = products(:keyboard)
+
+    assert_not product.destroy
+    assert Product.exists?(product.id)
+  end
 end

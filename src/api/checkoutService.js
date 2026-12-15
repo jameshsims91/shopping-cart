@@ -1,3 +1,5 @@
+import { isValidOrderPublicId, isValidOrderAccessToken, } from '../orders/orderStorage'
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||
   'http://localhost:3000/api'
@@ -35,7 +37,7 @@ export async function createCheckoutSession(cartItems) {
     )
   }
 
-  const data = await response.json()
+  const data = await response.json().catch(() => null)
 
   if (typeof data?.checkout_url !== 'string') {
     throw new Error('Invalid checkout response.')
@@ -57,7 +59,18 @@ export async function createCheckoutSession(cartItems) {
     throw new Error('Invalid checkout URL.')
   }
 
-  return checkoutUrl.href
+  if (
+    !isValidOrderPublicId(data.order_public_id) ||
+    !isValidOrderAccessToken(data.access_token)
+  ) {
+    throw new Error('Invalid order access credentials.')
+  }
+
+  return {
+    checkoutUrl: checkoutUrl.href,
+    publicId: data.order_public_id,
+    accessToken: data.access_token,
+  }
 }
 
 export function redirectToCheckout(checkoutUrl) {

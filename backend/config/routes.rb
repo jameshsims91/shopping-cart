@@ -9,5 +9,7 @@ Rails.application.routes.draw do
     get "products/:slug", to: "products#show", as: :product
 
     post "checkout", to: "checkout#create"
+
+    get "orders/:public_id", to: "orders#show", as: :order
   end
 end

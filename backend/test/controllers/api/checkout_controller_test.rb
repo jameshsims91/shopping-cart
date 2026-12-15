@@ -1,7 +1,43 @@
 require "test_helper"
 
 class Api::CheckoutControllerTest < ActionDispatch::IntegrationTest
-  FakeSession = Struct.new(:url)
+  class FakeOrderStripeClient
+    Session = Struct.new(
+      :id,
+      :url,
+      :livemode,
+      :amount_total,
+      :currency,
+      keyword_init: true
+    )
+
+    def v1
+      self
+    end
+
+    def checkout
+      self
+    end
+
+    def sessions
+      self
+    end
+
+    def create(parameters, _options = {})
+      total = parameters.fetch(:line_items).sum do |item|
+        item.fetch(:price_data).fetch(:unit_amount) *
+          item.fetch(:quantity)
+      end
+
+      Session.new(
+        id: "cs_test_controllerorder",
+        url: "https://checkout.stripe.com/example",
+        livemode: false,
+        amount_total: total,
+        currency: "usd"
+      )
+    end
+  end
 
   setup do
     @keyboard = products(:keyboard)
@@ -193,6 +229,227 @@ class Api::CheckoutControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+    test "persists an order and its items during checkout" do
+    with_fake_stripe_gateway do
+      assert_difference("Order.count", 1) do
+        assert_difference("OrderItem.count", 2) do
+          post api_checkout_url,
+               params: valid_cart,
+               as: :json
+        end
+      end
+
+      assert_response :created
+
+      order = Order.find_by!(
+        stripe_session_id: "cs_test_controllerorder"
+      )
+
+      assert_equal "pending", order.status
+      assert_equal 29497, order.total_cents
+      assert_equal 2, order.order_items.count
+
+      assert_equal @checkout_url,
+                   response.parsed_body["checkout_url"]
+    end
+  end
+
+  test "does not persist orders for invalid carts" do
+    assert_no_difference([
+      "Order.count",
+      "OrderItem.count"
+    ]) do
+      post api_checkout_url,
+           params: { items: [] },
+           as: :json
+    end
+
+    assert_response 422
+  end
+
+  test "persists authoritative prices during checkout" do
+    with_fake_stripe_gateway do
+      post api_checkout_url, params: {
+        items: [
+          {
+            product_id: @keyboard.id,
+            quantity: 2,
+            price_cents: 1,
+            unit_amount: 1
+          }
+        ]
+      }, as: :json
+
+      assert_response :created
+
+      order = Order.find_by!(
+        stripe_session_id: "cs_test_controllerorder"
+      )
+
+      assert_equal 25998, order.total_cents
+      assert_equal 12999,
+                   order.order_items.first.unit_price_cents
+    end
+  end
+
+  test "handles invalid Stripe sessions safely" do
+    with_fake_checkout(
+      error: OrderCheckout::InvalidSessionError.new(
+        "Internal session mismatch"
+      )
+    ) do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :bad_gateway
+
+      refute_includes response.body,
+                      "Internal session mismatch"
+    end
+  end
+
+  test "handles order persistence failures safely" do
+    with_fake_checkout(
+      error: ActiveRecord::RecordInvalid.new(
+        Order.new
+      )
+    ) do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :internal_server_error
+
+      assert_equal(
+        "Unable to save your order. Please try again.",
+        response.parsed_body["error"]
+      )
+    end
+  end
+
+    test "returns guest order access credentials" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      body = response.parsed_body
+
+      order = Order.find_by!(
+        public_id: body.fetch("order_public_id")
+      )
+
+      assert OrderAccessToken.valid?(
+        body.fetch("access_token")
+      )
+
+      assert order.authorize_access?(
+        body.fetch("access_token")
+      )
+    end
+  end
+
+  test "returns only approved checkout response attributes" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      assert_equal(
+        %w[access_token checkout_url order_public_id],
+        response.parsed_body.keys.sort
+      )
+    end
+  end
+
+  test "does not expose the stored token digest" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      order = Order.find_by!(
+        public_id: response.parsed_body["order_public_id"]
+      )
+
+      refute_includes response.body,
+                      order.access_token_digest
+    end
+  end
+
+  test "prevents caching checkout credentials" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      assert_includes response.headers["Cache-Control"],
+                      "no-store"
+    end
+  end
+
+  test "allows retrieving an order with issued credentials" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      credentials = response.parsed_body
+
+      get api_order_url(
+        public_id: credentials.fetch("order_public_id")
+      ),
+          headers: {
+            "Authorization" =>
+              "Bearer #{credentials.fetch('access_token')}"
+          },
+          as: :json
+
+      assert_response :ok
+
+      body = response.parsed_body
+
+      assert_equal "pending", body["status"]
+      assert_equal 29497, body["total_cents"]
+      assert_equal 2, body["items"].length
+    end
+  end
+
+  test "rejects retrieving a new order without credentials" do
+    with_fake_stripe_gateway do
+      post api_checkout_url,
+           params: valid_cart,
+           as: :json
+
+      assert_response :created
+
+      public_id = response.parsed_body.fetch(
+        "order_public_id"
+      )
+
+      get api_order_url(public_id: public_id),
+          as: :json
+
+      assert_response :not_found
+
+      assert_equal(
+        { "error" => "Order not found" },
+        response.parsed_body
+      )
+    end
+  end
+
   private
 
   def valid_cart
@@ -219,7 +476,11 @@ class Api::CheckoutControllerTest < ActionDispatch::IntegrationTest
 
       raise error if error
 
-      FakeSession.new(checkout_url)
+      {
+        checkout_url: checkout_url,
+        order_public_id: "11111111-1111-4111-8111-111111111111",
+        access_token: "a" * 64
+      }
     end
 
     controller_class.send(:private, :create_checkout_session)
@@ -232,5 +493,22 @@ class Api::CheckoutControllerTest < ActionDispatch::IntegrationTest
     )
 
     controller_class.send(:private, :create_checkout_session)
+  end
+
+  def with_fake_stripe_gateway
+    original_method = StripeGateway.method(:client)
+
+    client = FakeOrderStripeClient.new
+
+    StripeGateway.define_singleton_method(:client) do
+      client
+    end
+
+    yield
+  ensure
+    StripeGateway.define_singleton_method(
+      :client,
+      original_method
+    )
   end
 end

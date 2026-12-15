@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import styles from './Cart.module.css'
 import { useCart } from '../useCart'
 import { createCheckoutSession, redirectToCheckout } from '../api/checkoutService'
+import { saveOrderCredentials } from '../orders/orderStorage'
 import CartItem from './CartItem'
 import CartSummary from './CartSummary'
 import EmptyCart from './EmptyCart'
@@ -46,9 +47,20 @@ const Cart = () => {
     }
 
     try {
-      const checkoutUrl = await createCheckoutSession(cartItems)
+      const checkout = await createCheckoutSession(cartItems)
 
-      redirectToCheckout(checkoutUrl)
+      const credentialsSaved = saveOrderCredentials(
+        checkout.publicId,
+        checkout.accessToken
+      )
+
+      if (!credentialsSaved) {
+        throw new Error(
+          'Unable to save order access. Please enable browser session storage and try again.'
+        )
+      }
+
+      redirectToCheckout(checkout.checkoutUrl)
     } catch (error) {
       checkoutPending.current = false
       setCheckoutLoading(false)

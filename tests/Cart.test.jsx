@@ -5,7 +5,8 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { CartProvider } from '../src/CartProvider'
 import { useCart } from '../src/useCart'
 import Cart from '../src/cart/Cart'
-import { createCheckoutSession, redirectToCheckout, } from '../src/api/checkoutService'
+import { createCheckoutSession, redirectToCheckout } from '../src/api/checkoutService'
+import { loadOrderCredentials } from '../src/orders/orderStorage'
 
 vi.mock('../src/api/checkoutService', () => ({
   createCheckoutSession: vi.fn(),
@@ -14,7 +15,15 @@ vi.mock('../src/api/checkoutService', () => ({
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.restoreAllMocks()
+  sessionStorage.clear()
 })
+
+const checkoutResponse = {
+  checkoutUrl: 'https://checkout.stripe.com/example',
+  publicId: '11111111-1111-4111-8111-111111111111',
+  accessToken: 'a'.repeat(64),
+}
 
 const hoodie = {
   id: 2,
@@ -253,9 +262,7 @@ describe('Cart', () => {
   test('requests checkout using the current cart', async () => {
     const user = userEvent.setup()
 
-    vi.mocked(createCheckoutSession).mockResolvedValue(
-      'https://checkout.stripe.com/example'
-    )
+    vi.mocked(createCheckoutSession).mockResolvedValue(checkoutResponse)
 
     renderCart()
 
@@ -283,9 +290,7 @@ describe('Cart', () => {
     const user = userEvent.setup()
     const checkoutUrl = 'https://checkout.stripe.com/example'
 
-    vi.mocked(createCheckoutSession).mockResolvedValue(
-      checkoutUrl
-    )
+    vi.mocked(createCheckoutSession).mockResolvedValue(checkoutResponse)
 
     renderCart()
 
@@ -341,7 +346,7 @@ describe('Cart', () => {
     expect(redirectToCheckout).not.toHaveBeenCalled()
 
     await act(async () => {
-      resolveCheckout('https://checkout.stripe.com/example')
+      resolveCheckout(checkoutResponse)
     })
 
     expect(redirectToCheckout).toHaveBeenCalledTimes(1)
@@ -391,9 +396,7 @@ describe('Cart', () => {
 
     vi.mocked(createCheckoutSession)
       .mockRejectedValueOnce(new Error('Checkout unavailable'))
-      .mockResolvedValueOnce(
-        'https://checkout.stripe.com/example'
-      )
+      .mockResolvedValueOnce(checkoutResponse)
 
     renderCart()
 
@@ -426,9 +429,7 @@ describe('Cart', () => {
   test('does not clear the cart when redirecting to Stripe', async () => {
     const user = userEvent.setup()
 
-    vi.mocked(createCheckoutSession).mockResolvedValue(
-      'https://checkout.stripe.com/example'
-    )
+    vi.mocked(createCheckoutSession).mockResolvedValue(checkoutResponse)
 
     renderCart()
 
@@ -539,9 +540,7 @@ describe('Cart', () => {
   test('dismisses cancellation when checkout is restarted', async () => {
     const user = userEvent.setup()
 
-    vi.mocked(createCheckoutSession).mockResolvedValue(
-      'https://checkout.stripe.com/example'
-    )
+    vi.mocked(createCheckoutSession).mockResolvedValue(checkoutResponse)
 
     renderCart('/cart?checkout=cancelled')
 
@@ -568,5 +567,84 @@ describe('Cart', () => {
     ).toBeEmptyDOMElement()
 
     expectOrderTotal('$40.00')
+  })
+
+  test('saves order credentials before redirecting to Stripe', async () => {
+    const user = userEvent.setup()
+    let credentialsAtRedirect
+
+    vi.mocked(createCheckoutSession)
+      .mockResolvedValue(checkoutResponse)
+
+    vi.mocked(redirectToCheckout)
+      .mockImplementation(() => {
+        credentialsAtRedirect = loadOrderCredentials(checkoutResponse.publicId)
+      })
+
+    renderCart()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add hoodie' })
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Proceed to Checkout' })
+    )
+
+    await waitFor(() => {
+      expect(redirectToCheckout).toHaveBeenCalledWith(
+        checkoutResponse.checkoutUrl
+      )
+    })
+
+    expect(credentialsAtRedirect).toEqual({
+      publicId: checkoutResponse.publicId,
+      accessToken: checkoutResponse.accessToken,
+    })
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('does not redirect when order credential storage fails', async () => {
+    const user = userEvent.setup()
+
+    vi.mocked(createCheckoutSession)
+      .mockResolvedValue(checkoutResponse)
+
+    const originalSetItem = Storage.prototype.setItem
+
+    const storageSpy = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (key, value) {
+        if (key.startsWith('stack-supply-order-v1:')) {
+          throw new Error('Storage unavailable')
+        }
+
+        return originalSetItem.call(this, key, value)
+      })
+
+    try {
+      renderCart()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Add hoodie' })
+      )
+
+      await user.click(
+        screen.getByRole('button', { name: 'Proceed to Checkout' })
+      )
+
+      expect(await screen.findByRole('alert'))
+        .toHaveTextContent('Unable to save order access.')
+
+      expect(redirectToCheckout).not.toHaveBeenCalled()
+
+      expect(
+        screen.getByRole('button', { name: 'Proceed to Checkout' })
+      ).toBeEnabled()
+
+      expectOrderTotal('$40.00')
+    } finally {
+      storageSpy.mockRestore()
+    }
   })
 })

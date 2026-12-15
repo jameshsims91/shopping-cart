@@ -68,6 +68,7 @@ jobs:
       RAILS_ENV: test
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/shopping_cart_test
       FRONTEND_URL: "http://localhost:5173,http://127.0.0.1:5173"
+      CHECKOUT_FRONTEND_URL: "http://127.0.0.1:5173/shopping-cart"
 
     steps:
       - name: Checkout

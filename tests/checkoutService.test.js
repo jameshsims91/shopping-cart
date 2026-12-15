@@ -36,6 +36,17 @@ const cartItems = [
 const checkoutUrl =
   'https://checkout.stripe.com/example'
 
+  const publicId =
+    '11111111-1111-4111-8111-111111111111'
+
+  const accessToken = 'a'.repeat(64)
+
+  const validCheckoutResponse = {
+    checkout_url: checkoutUrl,
+    order_public_id: publicId,
+    access_token: accessToken,
+  }
+
 describe('createCheckoutSession', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn())
@@ -53,7 +64,7 @@ describe('createCheckoutSession', () => {
   }
 
   test('sends a POST request to the checkout endpoint', async () => {
-    mockResponse({ checkout_url: checkoutUrl })
+    mockResponse(validCheckoutResponse)
 
     await createCheckoutSession(cartItems)
 
@@ -69,7 +80,7 @@ describe('createCheckoutSession', () => {
   })
 
   test('sends only product IDs and quantities', async () => {
-    mockResponse({ checkout_url: checkoutUrl })
+    mockResponse(validCheckoutResponse)
 
     await createCheckoutSession(cartItems)
 
@@ -83,16 +94,20 @@ describe('createCheckoutSession', () => {
     })
   })
 
-  test('returns a valid Stripe Checkout URL', async () => {
-    mockResponse({ checkout_url: checkoutUrl })
+  test('returns the checkout URL and order credentials', async () => {
+    mockResponse(validCheckoutResponse)
 
     await expect(
       createCheckoutSession(cartItems)
-    ).resolves.toBe(checkoutUrl)
+    ).resolves.toEqual({
+      checkoutUrl,
+      publicId,
+      accessToken,
+    })
   })
 
   test('preserves cart data', async () => {
-    mockResponse({ checkout_url: checkoutUrl })
+    mockResponse(validCheckoutResponse)
 
     const snapshot = JSON.stringify(cartItems)
 
@@ -177,5 +192,62 @@ describe('createCheckoutSession', () => {
     await expect(
       createCheckoutSession(cartItems)
     ).rejects.toThrow('Invalid checkout URL.')
+  })
+
+    test('rejects a missing public order identifier', async () => {
+    mockResponse({
+      ...validCheckoutResponse,
+      order_public_id: undefined,
+    })
+
+    await expect(
+      createCheckoutSession(cartItems)
+    ).rejects.toThrow('Invalid order access credentials.')
+  })
+
+  test('rejects an invalid public order identifier', async () => {
+    mockResponse({
+      ...validCheckoutResponse,
+      order_public_id: 'invalid',
+    })
+
+    await expect(
+      createCheckoutSession(cartItems)
+    ).rejects.toThrow('Invalid order access credentials.')
+  })
+
+  test('rejects a missing access token', async () => {
+    mockResponse({
+      ...validCheckoutResponse,
+      access_token: undefined,
+    })
+
+    await expect(
+      createCheckoutSession(cartItems)
+    ).rejects.toThrow('Invalid order access credentials.')
+  })
+
+  test('rejects a malformed access token', async () => {
+    mockResponse({
+      ...validCheckoutResponse,
+      access_token: 'invalid',
+    })
+
+    await expect(
+      createCheckoutSession(cartItems)
+    ).rejects.toThrow('Invalid order access credentials.')
+  })
+
+  test('handles invalid checkout JSON', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => {
+        throw new SyntaxError('Invalid JSON')
+      },
+    })
+
+    await expect(
+      createCheckoutSession(cartItems)
+    ).rejects.toThrow('Invalid checkout response.')
   })
 })

@@ -1,18 +1,23 @@
 module Api
   class CheckoutController < ApplicationController
     def create
+      response.headers["Cache-Control"] = "no-store"
+
       cart = CheckoutCart.new(cart_items)
 
-      session = create_checkout_session(cart)
+      checkout = create_checkout_session(cart)
 
       render json: {
-        checkout_url: session.url
+        checkout_url: checkout.fetch(:checkout_url),
+        order_public_id: checkout.fetch(:order_public_id),
+        access_token: checkout.fetch(:access_token)
       }, status: :created
     rescue CheckoutCart::InvalidCartError => error
       render json: {
         error: error.message
       }, status: 422
-    rescue Stripe::StripeError => error
+    rescue Stripe::StripeError,
+           OrderCheckout::InvalidSessionError => error
       Rails.logger.error(
         "Stripe checkout failed: #{error.class}"
       )
@@ -27,6 +32,15 @@ module Api
 
       render json: {
         error: "Checkout is currently unavailable."
+      }, status: :internal_server_error
+    rescue ActiveRecord::RecordInvalid,
+           ActiveRecord::RecordNotUnique => error
+      Rails.logger.error(
+        "Order persistence failed: #{error.class}"
+      )
+
+      render json: {
+        error: "Unable to save your order. Please try again."
       }, status: :internal_server_error
     end
 
@@ -51,7 +65,15 @@ module Api
     end
 
     def create_checkout_session(cart)
-      CheckoutSession.new(cart).create
+      checkout = OrderCheckout.new(cart)
+
+      session = checkout.create_checkout
+
+      {
+        checkout_url: session.url,
+        order_public_id: checkout.order.public_id,
+        access_token: checkout.access_token
+      }
     end
   end
 end
