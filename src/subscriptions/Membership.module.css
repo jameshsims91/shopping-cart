@@ -428,3 +428,7 @@
     width: 100%;
   }
 }
+
+.plan > section {
+  margin-bottom: var(--space-4);
+}

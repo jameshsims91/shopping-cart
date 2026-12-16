@@ -5,6 +5,7 @@ import { redirectToCheckout } from '../api/checkoutService'
 import { saveSubscriptionCredentials, readCurrentSubscriptionAccess, } from './subscriptionStorage'
 import { useCurrentSubscription } from './useCurrentSubscription'
 import CurrentMembership from './CurrentMembership'
+import SandboxPaymentInfo from '../components/SandboxPaymentInfo/SandboxPaymentInfo'
 import styles from './Membership.module.css'
 
 const PORTAL_MANAGEABLE_STATUSES = [
@@ -370,6 +371,8 @@ function Membership() {
             <li>Sandbox payments only</li>
             <li>Subscription cancellation</li>
           </ul>
+
+          <SandboxPaymentInfo />
 
           <button
             type="button"

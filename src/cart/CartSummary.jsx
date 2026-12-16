@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import SandboxPaymentInfo from '../components/SandboxPaymentInfo/SandboxPaymentInfo'
 import styles from './CartSummary.module.css'
 
 function CartSummary({ cartCount, cartTotal, onCheckout, checkoutLoading = false, checkoutError = '', }) {
@@ -53,6 +54,8 @@ function CartSummary({ cartCount, cartTotal, onCheckout, checkoutLoading = false
         Prices and availability are verified at checkout.
         No shipping or taxes are charged in this demo.
       </p>
+
+      <SandboxPaymentInfo />
 
       <button
         className={styles.checkoutButton}
