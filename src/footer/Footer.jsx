@@ -50,6 +50,10 @@ function Footer() {
               </li>
 
               <li>
+                <Link to="/membership">PLUS Membership</Link>
+              </li>
+
+              <li>
                 <Link to="/cart">Your Cart</Link>
               </li>
             </ul>

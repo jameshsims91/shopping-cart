@@ -5,6 +5,8 @@ import Home from './products/home/Home'
 import Shop from './products/shop/Shop'
 import Cart from './cart/Cart'
 import CheckoutSuccess from './checkout/CheckoutSuccess'
+import Membership from './subscriptions/Membership'
+import SubscriptionSuccess from './subscriptions/SubscriptionSuccess'
 import ErrorPage from './error/ErrorPage'
 
 const routes = createBrowserRouter([
@@ -17,6 +19,8 @@ const routes = createBrowserRouter([
       { path: 'shop', element: <Shop /> },
       { path: 'shop/:slug', element: <ProductDetails />},
       { path: 'cart', element: <Cart /> },
+      { path: 'membership', element: <Membership /> },
+      { path: 'membership/success', element: <SubscriptionSuccess /> },
       { path: 'checkout/success', element: <CheckoutSuccess />,},
     ],
    },

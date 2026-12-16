@@ -1,7 +1,9 @@
 module Api
   class StripeWebhooksController < ApplicationController
-    SUPPORTED_EVENTS =
-      StripePaymentReconciliation::SUPPORTED_EVENTS
+    SUPPORTED_EVENTS = (
+      StripePaymentReconciliation::SUPPORTED_EVENTS |
+      StripeSubscriptionReconciliation::SUPPORTED_EVENTS
+    ).freeze
 
     def create
       secret = ENV["STRIPE_WEBHOOK_SECRET"]
@@ -34,14 +36,18 @@ module Api
         return head :ok
       end
 
-      StripePaymentReconciliation.new(event).process
+      reconcile_event!(event)
 
       head :ok
     rescue JSON::ParserError,
            Stripe::SignatureVerificationError,
-           StripePaymentReconciliation::InvalidEventError
+           StripePaymentReconciliation::InvalidEventError,
+           StripeSubscriptionReconciliation::InvalidEventError
       head :bad_request
     rescue StripePaymentReconciliation::OrderNotReadyError,
+           StripeSubscriptionReconciliation::SubscriptionNotReadyError,
+           Stripe::StripeError,
+           ArgumentError,
            ActiveRecord::RecordInvalid,
            ActiveRecord::RecordNotUnique,
            ActiveRecord::Deadlocked,
@@ -51,6 +57,38 @@ module Api
       )
 
       head :service_unavailable
+    end
+
+    private
+
+    def reconcile_event!(event)
+      if StripeSubscriptionReconciliation::CHECKOUT_EVENTS.include?(
+        event[:type]
+      )
+        reconcile_checkout_event!(event)
+      else
+        StripeSubscriptionReconciliation.new(event).process
+      end
+    end
+
+    def reconcile_checkout_event!(event)
+      unless event[:data].is_a?(Stripe::StripeObject) &&
+             event[:data][:object].is_a?(Stripe::StripeObject)
+        raise StripeSubscriptionReconciliation::InvalidEventError,
+              "Invalid Checkout Session event"
+      end
+
+      session = event[:data][:object]
+
+      case session[:mode]
+      when "payment"
+        StripePaymentReconciliation.new(event).process
+      when "subscription"
+        StripeSubscriptionReconciliation.new(event).process
+      else
+        raise StripeSubscriptionReconciliation::InvalidEventError,
+              "Unsupported Checkout Session mode"
+      end
     end
   end
 end

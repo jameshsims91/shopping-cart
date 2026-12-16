@@ -322,4 +322,80 @@ describe('NavBar', () => {
       screen.getByRole('link', { name: 'Cart(0)' }),
     ).toHaveTextContent('0')
   })
+
+  test('links Membership to the correct route', () => {
+    renderNavBar()
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Membership',
+      })
+    ).toHaveAttribute('href', '/membership')
+  })
+
+  test('identifies Membership as the active route', () => {
+    renderNavBar('/membership')
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Membership',
+      })
+    ).toHaveAttribute('aria-current', 'page')
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Home',
+      })
+    ).not.toHaveAttribute('aria-current')
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Shop',
+      })
+    ).not.toHaveAttribute('aria-current')
+  })
+
+  test('does not mark Membership active on the Shop page', () => {
+    renderNavBar('/shop')
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Membership',
+      })
+    ).not.toHaveAttribute('aria-current')
+  })
+
+  test('navigates to Membership and closes the mobile menu', async () => {
+    const user = userEvent.setup()
+
+    renderNavBar()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Open menu',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('link', {
+        name: 'Membership',
+      })
+    )
+
+    expect(
+      screen.getByTestId('current-route')
+    ).toHaveTextContent('/membership')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Open menu',
+      })
+    ).toHaveAttribute('aria-expanded', 'false')
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Membership',
+      })
+    ).toHaveAttribute('aria-current', 'page')
+  })
 })

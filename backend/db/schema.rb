@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_204212) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_235300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -72,8 +72,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_204212) do
     t.datetime "processed_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "stripe_subscription_id"
     t.index ["stripe_event_id"], name: "index_stripe_webhook_events_on_stripe_event_id", unique: true
     t.index ["stripe_session_id"], name: "index_stripe_webhook_events_on_stripe_session_id"
+    t.index ["stripe_subscription_id"], name: "index_stripe_webhook_events_on_stripe_subscription_id"
+  end
+
+  create_table "subscriptions", force: :cascade do |t|
+    t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
+    t.string "checkout_status", default: "pending", null: false
+    t.string "stripe_status"
+    t.bigint "amount_cents", null: false
+    t.string "currency", default: "usd", null: false
+    t.string "billing_interval", default: "month", null: false
+    t.integer "interval_count", default: 1, null: false
+    t.string "stripe_price_id", null: false
+    t.string "stripe_customer_id"
+    t.string "stripe_subscription_id"
+    t.string "stripe_session_id"
+    t.datetime "current_period_start"
+    t.datetime "current_period_end"
+    t.boolean "cancel_at_period_end", default: false, null: false
+    t.string "access_token_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["checkout_status"], name: "index_subscriptions_on_checkout_status"
+    t.index ["public_id"], name: "index_subscriptions_on_public_id", unique: true
+    t.index ["stripe_customer_id"], name: "index_subscriptions_on_stripe_customer_id"
+    t.index ["stripe_session_id"], name: "index_subscriptions_on_stripe_session_id", unique: true
+    t.index ["stripe_status"], name: "index_subscriptions_on_stripe_status"
+    t.index ["stripe_subscription_id"], name: "index_subscriptions_on_stripe_subscription_id", unique: true
+    t.check_constraint "amount_cents > 0", name: "subscriptions_positive_amount"
+    t.check_constraint "billing_interval::text = 'month'::text AND interval_count = 1", name: "subscriptions_valid_billing_interval"
+    t.check_constraint "checkout_status::text = ANY (ARRAY['pending'::character varying, 'completed'::character varying, 'failed'::character varying, 'expired'::character varying]::text[])", name: "subscriptions_valid_checkout_status"
+    t.check_constraint "currency::text = 'usd'::text", name: "subscriptions_valid_currency"
+    t.check_constraint "current_period_start IS NULL AND current_period_end IS NULL OR current_period_start IS NOT NULL AND current_period_end IS NOT NULL AND current_period_end > current_period_start", name: "subscriptions_valid_billing_period"
+    t.check_constraint "stripe_status::text = ANY (ARRAY['incomplete'::character varying, 'incomplete_expired'::character varying, 'trialing'::character varying, 'active'::character varying, 'past_due'::character varying, 'canceled'::character varying, 'unpaid'::character varying, 'paused'::character varying]::text[])", name: "subscriptions_valid_stripe_status"
   end
 
   add_foreign_key "order_items", "orders"

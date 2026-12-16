@@ -104,6 +104,16 @@ function NavBar() {
               Shop
             </NavLink>
           </li>
+
+          <li>
+            <NavLink
+              to="/membership"
+              className={getLinkClass}
+              onClick={closeMenu}
+            >
+              Membership
+            </NavLink>
+          </li>
         </ul>
 
         <NavLink

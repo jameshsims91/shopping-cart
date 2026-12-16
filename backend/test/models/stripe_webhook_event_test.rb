@@ -105,4 +105,61 @@ class StripeWebhookEventTest < ActiveSupport::TestCase
       end
     end
   end
+
+  test "allows an order event without a subscription identifier" do
+    @event.stripe_subscription_id = nil
+
+    assert @event.valid?
+  end
+
+  test "persists a subscription webhook event" do
+    @event.event_type = "customer.subscription.created"
+    @event.stripe_subscription_id = "sub_example"
+
+    assert_difference("StripeWebhookEvent.count", 1) do
+      @event.save!
+    end
+
+    assert_equal(
+      "sub_example",
+      @event.reload.stripe_subscription_id
+    )
+  end
+
+  test "requires a subscription identifier for subscription events" do
+    StripeWebhookEvent::SUBSCRIPTION_EVENTS.each do |event_type|
+      @event.event_type = event_type
+      @event.stripe_subscription_id = nil
+
+      assert_not @event.valid?
+
+      assert_includes(
+        @event.errors[:stripe_subscription_id],
+        "can't be blank"
+      )
+    end
+  end
+
+  test "rejects malformed Stripe subscription identifiers" do
+    @event.stripe_subscription_id = "invalid"
+
+    assert_not @event.valid?
+  end
+
+  test "allows distinct events for the same subscription" do
+    @event.event_type = "customer.subscription.created"
+    @event.stripe_subscription_id = "sub_example"
+    @event.save!
+
+    next_event = StripeWebhookEvent.new(
+      stripe_event_id: "evt_subscriptionupdated",
+      event_type: "customer.subscription.updated",
+      stripe_session_id: @event.stripe_session_id,
+      stripe_subscription_id: "sub_example",
+      processed_at: Time.current
+    )
+
+    assert next_event.valid?
+    assert next_event.save
+  end
 end

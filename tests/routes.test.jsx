@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider, matchRoutes, } from 'react-router'
 import routes from '../src/routes'
 import ProductDetails from '../src/products/details/ProductDetails'
 import CheckoutSuccess from '../src/checkout/CheckoutSuccess'
+import Membership from '../src/subscriptions/Membership'
+import SubscriptionSuccess from '../src/subscriptions/SubscriptionSuccess'
 
 function renderRoute(path) {
   // Reuse the application's route definitions while using
@@ -154,5 +156,109 @@ describe('Application routes', () => {
         name: 'Checkout session unavailable.',
       })
     ).toBeInTheDocument()
+  })
+
+  test('renders the membership page at /membership', async () => {
+    renderRoute('/membership')
+
+    await screen.findByRole('region', {
+      name: 'Monthly membership',
+    })
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Your workspace. Plus more.',
+      })
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('main')
+    ).not.toHaveClass('main-content--full')
+  })
+
+  test('sets the membership page title', async () => {
+    renderRoute('/membership')
+
+    await screen.findByRole('region', {
+      name: 'Monthly membership',
+    })
+
+    expect(document.title).toBe(
+      'Membership | STACK / SUPPLY'
+    )
+  })
+
+  test('matches the membership route with the deployment basename', () => {
+    const matches = matchRoutes(
+      routes.routes,
+      '/shopping-cart/membership',
+      '/shopping-cart/'
+    )
+
+    const membershipRoute = matches?.at(-1)
+
+    expect(membershipRoute).toBeDefined()
+
+    expect(membershipRoute.route.path).toBe(
+      'membership'
+    )
+
+    expect(membershipRoute.route.element.type).toBe(
+      Membership
+    )
+  })
+
+  test('renders the shared navigation and footer on the membership page', async () => {
+    renderRoute('/membership')
+
+    await screen.findByRole('region', {
+      name: 'Monthly membership',
+    })
+
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Main navigation',
+      })
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('contentinfo')
+    ).toBeInTheDocument()
+  })
+
+  test('renders the subscription return page', () => {
+    renderRoute('/membership/success')
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Subscription session unavailable.',
+      })
+    ).toBeInTheDocument()
+  })
+
+  test('sets the subscription return page title', () => {
+    renderRoute('/membership/success')
+
+    expect(document.title).toBe(
+      'Membership Return | STACK / SUPPLY'
+    )
+  })
+
+  test('matches the subscription return route with the deployment basename', () => {
+    const matches = matchRoutes(
+      routes.routes,
+      '/shopping-cart/membership/success',
+      '/shopping-cart/'
+    )
+
+    const subscriptionRoute = matches?.at(-1)
+
+    expect(subscriptionRoute).toBeDefined()
+
+    expect(subscriptionRoute.route.element.type).toBe(
+      SubscriptionSuccess
+    )
   })
 })

@@ -84,6 +84,7 @@ describe('Footer', () => {
   test.each([
     ['Home', '/'],
     ['Shop All Products', '/shop'],
+    ['PLUS Membership', '/membership'],
     ['Your Cart', '/cart'],
   ])('links %s to the correct route', (name, route) => {
     renderFooter()
@@ -209,5 +210,25 @@ describe('Footer', () => {
     expect(
       screen.getByTestId('current-route').textContent,
     ).toBe('/')
+  })
+
+  test('navigates to the membership page from the footer', async () => {
+    const user = userEvent.setup()
+
+    renderFooter('/shop')
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Footer navigation',
+    })
+
+    await user.click(
+      within(navigation).getByRole('link', {
+        name: 'PLUS Membership',
+      })
+    )
+
+    expect(
+      screen.getByTestId('current-route')
+    ).toHaveTextContent('/membership')
   })
 })
