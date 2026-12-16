@@ -1,0 +1,25 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+pending_keyboard:
+  order: pending_order
+  product: keyboard
+  product_name: Type 75 Mechanical Keyboard
+  quantity: 2
+  unit_price_cents: 12999
+  subtotal_cents: 25998
+
+pending_desk_mat:
+  order: pending_order
+  product: desk_mat
+  product_name: Grid XL Desk Mat
+  quantity: 1
+  unit_price_cents: 3499
+  subtotal_cents: 3499
+
+paid_keyboard:
+  order: paid_order
+  product: keyboard
+  product_name: Type 75 Mechanical Keyboard
+  quantity: 1
+  unit_price_cents: 12999
+  subtotal_cents: 12999

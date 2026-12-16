@@ -1,0 +1,27 @@
+pending_subscription:
+  public_id: "33333333-3333-4333-8333-333333333333"
+  checkout_status: pending
+  amount_cents: 999
+  currency: usd
+  billing_interval: month
+  interval_count: 1
+  stripe_price_id: price_fixture
+  cancel_at_period_end: false
+  access_token_digest: "<%= "a" * 64 %>"
+
+active_subscription:
+  public_id: "44444444-4444-4444-8444-444444444444"
+  checkout_status: completed
+  stripe_status: active
+  amount_cents: 999
+  currency: usd
+  billing_interval: month
+  interval_count: 1
+  stripe_price_id: price_fixture
+  stripe_customer_id: cus_fixture
+  stripe_subscription_id: sub_fixture
+  stripe_session_id: cs_test_subscriptionfixture
+  current_period_start: 2026-12-15 00:00:00
+  current_period_end: 2027-01-15 00:00:00
+  cancel_at_period_end: false
+  access_token_digest: "<%= "b" * 64 %>"

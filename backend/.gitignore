@@ -1,0 +1,30 @@
+# Bundler
+/.bundle
+
+# Logs and temporary files
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+!/tmp/pids/
+/tmp/pids/*
+!/tmp/pids/.keep
+
+# Local storage
+/storage/*
+!/storage/.keep
+
+# Rails credentials
+/config/master.key
+/config/credentials/*.key
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Test coverage
+/coverage/
+
+# Operating system files
+.DS_Store

@@ -1,0 +1,13 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+completed:
+  stripe_event_id: evt_test_completed
+  event_type: checkout.session.completed
+  stripe_session_id: cs_test_completed
+  processed_at: 2026-12-15 12:00:00
+
+expired:
+  stripe_event_id: evt_test_expired
+  event_type: checkout.session.expired
+  stripe_session_id: cs_test_expired
+  processed_at: 2026-12-15 13:00:00

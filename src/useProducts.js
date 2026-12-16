@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
-import { getProducts } from './api/productService'
+import {
+  getProducts,
+  getFeaturedProducts,
+} from './api/productService'
 
-export function useProducts() {
+export function useProducts({ featured = false } = {}) {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [retryCount, setRetryCount] = useState(0)
+
+  function retry() {
+    setRetryCount((previousCount) => previousCount + 1)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -14,7 +22,9 @@ export function useProducts() {
         setLoading(true)
         setError(null)
 
-        const data = await getProducts()
+        const data = featured
+          ? await getFeaturedProducts()
+          : await getProducts()
 
         if (!cancelled) {
           setProducts(data)
@@ -35,7 +45,7 @@ export function useProducts() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [featured, retryCount])
 
-  return { products, loading, error }
+  return { products, loading, error, retry }
 }

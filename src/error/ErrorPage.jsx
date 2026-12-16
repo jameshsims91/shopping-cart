@@ -1,41 +1,77 @@
 import { Link } from 'react-router'
 import styles from './ErrorPage.module.css'
 
-const ErrorPage = () => {
+function ErrorPage() {
   return (
-    <div className={styles.errorPage}>
-      <div className={styles.errorCard}>
-        <span className={styles.errorBadge}>ERROR 404</span>
+    <main className={styles.errorPage}>
+      <title>Page Not Found | STACK / SUPPLY</title>
 
-        <div className={styles.errorNumber} aria-hidden="true">
-          404
-        </div>
+      <header className={styles.header}>
+        <Link
+          to="/"
+          className={styles.brand}
+          aria-label="STACK / SUPPLY home"
+        >
+          STACK <span>/</span> SUPPLY
+        </Link>
+      </header>
 
-        <h1 className={styles.title}>
-          YOU'VE LEFT THE SHOP
-        </h1>
+      <div className={styles.errorContent}>
+        <section
+          className={styles.errorCard}
+          aria-labelledby="error-heading"
+        >
+          <span className={styles.errorBadge}>
+            ERROR / 404
+          </span>
 
-        <p className={styles.message}>
-          Looks like you've wandered beyond the bounds of our merch shop.
-          The page you're looking for doesn't exist or has moved.
-        </p>
+          <div
+            className={styles.errorNumber}
+            aria-hidden="true"
+          >
+            404
+          </div>
 
-        <div className={styles.actions}>
-          <Link to="/shop" className={styles.shopButton}>
-            Explore the Shop
-            <span aria-hidden="true"> →</span>
-          </Link>
+          <div
+            className={styles.accentLine}
+            aria-hidden="true"
+          />
 
-          <Link to="/" className={styles.homeLink}>
-            Return Home
-          </Link>
-        </div>
+          <h1
+            id="error-heading"
+            className={styles.title}
+          >
+            Page not found.
+          </h1>
 
-        <p className={styles.footerText}>
-          LOST IN THE VOID? YOUR NEXT FAVORITE MERCH IS JUST A CLICK AWAY.
-        </p>
+          <p className={styles.message}>
+            Looks like you've taken a wrong turn.
+            Your next workspace upgrade is still waiting.
+          </p>
+
+          <div className={styles.actions}>
+            <Link
+              to="/shop"
+              className={styles.shopButton}
+            >
+              Explore Collection
+              <span aria-hidden="true"> →</span>
+            </Link>
+
+            <Link
+              to="/"
+              className={styles.homeLink}
+            >
+              Return Home
+            </Link>
+          </div>
+        </section>
       </div>
-    </div>
+
+      <footer className={styles.footer}>
+        Upgrade your workspace. Elevate your workflow.
+      </footer>
+    </main>
   )
 }
 
