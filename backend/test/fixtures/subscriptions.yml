@@ -25,4 +25,3 @@ active_subscription:
   current_period_end: 2027-01-15 00:00:00
   cancel_at_period_end: false
   access_token_digest: "<%= "b" * 64 %>"
-  
