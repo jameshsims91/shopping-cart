@@ -11,7 +11,7 @@ and cloud deployment.
 
 ## Live Demo
 
-- [Visit STACK / SUPPLY](https://shopping-cart-ddc7.onrender.com)
+- [Visit STACK / SUPPLY](https://shop.jameshsims.tech)
 - [API Health](https://shopping-cart-api-aszh.onrender.com/api/health)
 - [Product Catalog API](https://shopping-cart-api-aszh.onrender.com/api/products)
 
